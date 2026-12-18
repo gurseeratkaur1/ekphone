@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EkPhone screens</title>
+<meta name="claude:search" content="A walkthrough of every screen in the EkPhone web app, shown as real screenshots grouped by who uses them: parents, teachers and the school coordinator. Each step of the flow has a short caption saying what the person does there. It reads like a product design handoff or a screen gallery for a team.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#15181c);--surface:light-dark(#fff,#1e2228);--ink:light-dark(#1b1d20,#eceae4);--ink2:light-dark(#555a61,#a9adb3);--line:light-dark(#e3e2dc,#2e333a);--navy:#1f3a5f;--phone:#f5c542}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Atkinson Hyperlegible Next",system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px}
+a{color:inherit}
+header.hero{background:var(--navy);color:#fff;padding:56px 20px 48px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header.hero .wrap{padding:0;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:40px;align-items:center}
+.mark{display:inline-flex;align-items:center;gap:10px;font-weight:700;font-size:18px;margin-bottom:28px}
+.mark i{width:26px;height:36px;border-radius:6px;background:var(--phone);display:inline-block;position:relative}
+.mark i::after{content:"";position:absolute;left:10px;bottom:5px;width:6px;height:3px;border-radius:2px;background:var(--navy)}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;margin:0 0 16px}
+.lede{font-size:18px;max-width:34em;color:#d7dfea;margin:0 0 24px}
+.facts{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:15px;color:#d7dfea}
+.facts b{color:#fff;font-size:22px;display:block}
+.hero-shots{display:flex;gap:14px;justify-content:flex-end;align-items:flex-end}
+.hero-shots img{border-radius:14px;box-shadow:0 0 0 1px rgba(255,255,255,.15);display:block}
+.hero-shots .m{width:30%;aspect-ratio:9/16;object-fit:cover;object-position:top}.hero-shots .d{width:66%;aspect-ratio:4/3;object-fit:cover;object-position:top left}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:8px 20px}
+nav.scroll a{flex:none;text-decoration:none;padding:8px 12px;border-radius:8px;font-weight:500;color:var(--ink2)}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--bg);color:var(--ink)}
+section{padding:48px 0 8px}
+h2{font-size:30px;line-height:1.1;margin:0 0 6px}
+.sub{color:var(--ink2);margin:0 0 28px;max-width:44em}
+.row{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:28px 24px;margin-bottom:40px}
+.row.wide{grid-template-columns:minmax(0,1fr)}
+figure{margin:0}
+figure img{width:100%;display:block;border-radius:12px;border:1px solid var(--line);background:#fff}
+.row:not(.wide) figure img{max-height:640px;object-fit:cover;object-position:top}
+figcaption{margin-top:10px;font-size:15px;color:var(--ink2)}
+figcaption b{display:block;color:var(--ink);font-size:16px}
+.step{display:inline-block;min-width:26px;height:22px;padding:0 6px;border-radius:11px;background:var(--phone);color:#3a2c00;font-size:13px;font-weight:700;text-align:center;line-height:22px;margin-right:6px}
+.lang{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-bottom:40px}
+.lang div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px}
+.sw{display:inline-block;width:18px;height:18px;border-radius:4px;vertical-align:-3px;margin-right:8px;border:1px solid var(--line)}
+footer{border-top:1px solid var(--line);margin-top:24px;padding:24px 20px 48px;color:var(--ink2);font-size:14px}
+@media(max-width:800px){header.hero .wrap{grid-template-columns:minmax(0,1fr)}.hero-shots{justify-content:flex-start}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <div class="mark"><i></i>EkPhone</div>
+      <h1>Every screen, in the order people use them</h1>
+      <p class="lede">Families tell the school when their one phone is busy. The coordinator compares three timetables, approves the fairest one and publishes it. Parents then see who has the phone and when.</p>
+      <div class="facts"><span><b>21</b>screens and states</span><span><b>3</b>roles</span><span><b>375 px</b>phone first</span></div>
+    </div>
+    <div class="hero-shots">
+      <img class="m" src="14-parent-today-clash.png" alt="Parent Today screen on a phone">
+      <img class="d" src="35-coord-compare-B2.png" alt="Coordinator compare screen on desktop">
+    </div>
+  </div>
+</header>
+<nav class="scroll" aria-label="Sections">
+  <a href="#language">Design language</a><a href="#sign-in">Sign in</a><a href="#parent">Parent</a><a href="#teacher">Teacher</a><a href="#coordinator">Coordinator</a><a href="#after">After publishing</a><a href="#edge">Edge states</a>
+</nav>
+<main class="wrap">
+
+<section id="language">
+  <h2>One language across all screens</h2>
+  <p class="sub">Screens taken from the working app with mock data (Examples A, B and C from the design doc). Parents and teachers only ever see clock times, never slot codes.</p>
+  <div class="lang">
+    <div><span class="sw" style="background:#f5c542"></span><b>Yellow means the phone</b><br>Only used to show which child holds the phone. Nothing else is yellow.</div>
+    <div><span class="sw" style="background:#1f3a5f"></span><b>Navy is the one action colour</b><br>Primary buttons, moved lessons, the selected option.</div>
+    <div><span class="sw" style="background:#f4f4f1"></span><b>Quiet surfaces</b><br>Warm grey canvas, white cards, 1 px borders, no shadows.</div>
+    <div><span class="sw" style="background:linear-gradient(90deg,#2f7a4b 33%,#a8700b 33% 66%,#b3402f 66%)"></span><b>Status always has words</b><br>Green, amber and red come with an icon and a label, never colour alone.</div>
+  </div>
+</section>
+
+<section id="sign-in">
+  <h2>Sign in</h2>
+  <p class="sub">Demo build: one tap per account and a demo-day picker. The real build uses a Cognito email and password form.</p>
+  <div class="row wide"><figure><img src="00-sign-in-desktop.png" alt="Sign in on desktop" loading="lazy"><figcaption><b>Desktop</b>Pick a demo day, then a family, teacher or the coordinator.</figcaption></figure></div>
+  <div class="row"><figure><img src="01-sign-in-mobile.png" alt="Sign in on a phone" loading="lazy"><figcaption><b>Phone</b>Same screen, stacked.</figcaption></figure></div>
+</section>
+
+<section id="parent">
+  <h2>Parent: two steps, then wait</h2>
+  <p class="sub">Built for a shared phone and low literacy: big tap targets, one question per screen, plain words.</p>
+  <div class="row">
+    <figure><img src="10-parent-step1-children.png" alt="Confirm children" loading="lazy"><figcaption><b><span class="step">1</span>Are these your children?</b>Confirm the children who share the phone.</figcaption></figure>
+    <figure><img src="11-parent-step2-busy-times.png" alt="Mark busy times" loading="lazy"><figcaption><b><span class="step">2</span>When is the phone busy?</b>Tap the times nobody can use it. Busy tiles turn dark with a no-entry icon.</figcaption></figure>
+    <figure><img src="12-parent-waiting.png" alt="Waiting screen" loading="lazy"><figcaption><b><span class="step">3</span>You're all set</b>A summary of the answers. The page checks for the timetable every 30 seconds.</figcaption></figure>
+  </div>
+</section>
+
+<section id="teacher">
+  <h2>Teacher: teaching window</h2>
+  <p class="sub">Teachers mark the times they can't teach. Dashed tiles are outside the school's window for them.</p>
+  <div class="row">
+    <figure><img src="20-teacher-window.png" alt="Teacher window" loading="lazy"><figcaption><b>Your teaching window</b>16:15 marked as "Can't teach". The footer counts what's left.</figcaption></figure>
+  </div>
+</section>
+
+<section id="coordinator">
+  <h2>Coordinator: compare, approve, publish</h2>
+  <p class="sub">The comparison runs as soon as every response is in. Optimized is proposed. Families see nothing until the coordinator approves and then publishes.</p>
+  <div class="row wide">
+    <figure><img src="30-coord-responses.png" alt="Responses" loading="lazy"><figcaption><b><span class="step">1</span>Responses</b>Who has answered, and which earlier days fairness looks back at.</figcaption></figure>
+    <figure><img src="31-coord-compare-A.png" alt="Compare, example A" loading="lazy"><figcaption><b><span class="step">2</span>Compare timetables (Example A)</b>Original lets 2 of 6 lessons be joined. Optimized gets 6 of 6 by moving 4 lessons. Each moved block says where it came from, and a dashed outline marks its old time.</figcaption></figure>
+    <figure><img src="35-coord-compare-B2.png" alt="Compare, example B2" loading="lazy"><figcaption><b>Compare with two families (Example B, history 2)</b>Phone lanes show who holds the phone. "Riya missed" marks a lesson lost to a busy phone. The fairness table flags children below their fair share.</figcaption></figure>
+    <figure><img src="36-coord-compare-B2-original.png" alt="Original timetable with a clash" loading="lazy"><figcaption><b>Inspecting Original</b>The 09:00 clash reads "Meera, also Kabir" in the grid. The card's verdict compares it with Optimized in plain words.</figcaption></figure>
+    <figure><img src="32-coord-publish-confirm.png" alt="Publish confirmation" loading="lazy"><figcaption><b><span class="step">3</span>Approve, then publish</b>Publishing asks for confirmation once, because it writes today's turns into the fairness history.</figcaption></figure>
+    <figure><img src="33-coord-published.png" alt="Published plan" loading="lazy"><figcaption><b><span class="step">4</span>Published plan</b>Live for families and teachers, with a button to move to the next closure day.</figcaption></figure>
+    <figure><img src="38-coord-compare-C-next-day.png" alt="Next closure day" loading="lazy"><figcaption><b>Next closure day (Example C)</b>The 19 Jan plan is now part of the history. At the 09:00 clash Kabir is suggested over Meera because he had fewer turns before (6 of 8 against 7 of 8).</figcaption></figure>
+  </div>
+  <div class="row">
+    <figure><img src="37-coord-compare-mobile.png" alt="Compare on a phone" loading="lazy"><figcaption><b>Compare on a phone</b>Cards stack and the approve button spans the bottom bar.</figcaption></figure>
+  </div>
+</section>
+
+<section id="after">
+  <h2>After publishing: today, clashes, missed work</h2>
+  <p class="sub">The parent's home becomes Today: who has the phone next, the handover, and every lesson link.</p>
+  <div class="row">
+    <figure><img src="13-parent-today-A.png" alt="Parent Today, example A" loading="lazy"><figcaption><b>Today (no clash)</b>The next lesson card names the child holding the phone and who gets it next.</figcaption></figure>
+    <figure><img src="14-parent-today-clash.png" alt="Parent Today with a clash" loading="lazy"><figcaption><b>Today with a clash</b>Two lessons at 09:00. EkPhone suggests Kabir and says why, using only this family's history.</figcaption></figure>
+    <figure><img src="15-parent-choose-child.png" alt="Choose another child" loading="lazy"><figcaption><b>Choose another child</b>The parent can override. Only their family sees it, and both lesson links keep working.</figcaption></figure>
+    <figure><img src="21-teacher-lessons-request.png" alt="Teacher lessons with a request" loading="lazy"><figcaption><b>Teacher gets a request</b>"Ask for missed work" from a parent shows on the teacher's lesson.</figcaption></figure>
+    <figure><img src="22-teacher-lessons-shared.png" alt="Teacher shared material" loading="lazy"><figcaption><b>Teacher shares material</b>One tap shares the worksheet with everyone who asked.</figcaption></figure>
+    <figure><img src="16-parent-missed-work.png" alt="Parent missed work" loading="lazy"><figcaption><b>Missed work</b>The parent sees the shared material and opens it.</figcaption></figure>
+  </div>
+</section>
+
+<section id="edge">
+  <h2>Edge states</h2>
+  <p class="sub">Every failure says what happened and offers one way forward. More states (stale results, checker rejection, 409 conflicts) are listed in WIREFRAMES.md.</p>
+  <div class="row wide">
+    <figure><img src="39-coord-compare-error.png" alt="Comparison failed" loading="lazy"><figcaption><b>Comparison failed</b>A solver timeout shows one banner with "Run again". Nothing half-finished is shown.</figcaption></figure>
+  </div>
+</section>
+</main>
+<footer><div class="wrap" style="padding:0">Screenshots from the mock build (<code>npm run dev</code> in <code>frontend/</code>) at 390 px and 1280 px. Names and data are synthetic. Specs: docs/WIREFRAMES.md · Backend handoff: docs/INTEGRATION.md</div></footer>
+</body>
+</html>

@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+/* Digits come from IBM Plex Sans: Atkinson's zero is slashed (reads as Ø in "09:00")
+   and its tabular figures are slab-serif. unicode-range limits this face to 0-9 and ":". */
+@font-face {
+  font-family: "EkDigits";
+  src: url("../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0030-003A;
+}
+@font-face {
+  font-family: "EkDigits";
+  src: url("../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+  unicode-range: U+0030-003A;
+}
+@font-face {
+  font-family: "EkDigits";
+  src: url("../node_modules/@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+  unicode-range: U+0030-003A;
+}
+
+/* EkPhone tokens. Documented in docs/WIREFRAMES.md ("Design language"). */
+@theme {
+  --font-sans: "EkDigits", "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Surfaces */
+  --color-canvas: #f4f4f1;
+  --color-surface: #ffffff;
+  --color-subtle: #eeeeea;
+  --color-line: #e2e2dc;
+  --color-line-strong: #cdcdc5;
+
+  /* Text */
+  --color-ink: #1a1c1e;
+  --color-ink-2: #4a4f55;
+  --color-ink-3: #656b72;
+
+  /* One accent */
+  --color-accent: #1f3a5f;
+  --color-accent-hover: #172c49;
+  --color-accent-soft: #e7ecf3;
+
+  /* The phone token. Only "who holds the phone" is yellow. */
+  --color-phone: #f5c542;
+  --color-phone-ink: #3b2c00;
+  --color-phone-soft: #fcf2d2;
+
+  /* Status only */
+  --color-ok: #256a48;
+  --color-ok-soft: #e6f1ea;
+  --color-warn: #86590a;
+  --color-warn-soft: #f6eedb;
+  --color-risk: #a83e2a;
+  --color-risk-soft: #f6e6e2;
+
+  --radius-control: 8px;
+  --radius-card: 12px;
+
+  --shadow-pop: 0 10px 30px rgb(26 28 30 / 0.14), 0 1px 3px rgb(26 28 30 / 0.08);
+
+  --animate-rise: rise 0.2s ease-out both;
+  --animate-fade: fade 0.16s ease-out both;
+  --animate-sheet: sheet 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes sheet {
+    from { transform: translateY(100%); }
+    to { transform: none; }
+  }
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.45;
+    color: var(--color-ink);
+    background: var(--color-canvas);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    min-height: 100dvh;
+    overscroll-behavior-y: none;
+  }
+  button, [role="button"], summary, a, label[for] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  @media (pointer: coarse) {
+    input, textarea, select { font-size: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Times and counts line up in columns (the digits are Plex, see EkDigits). */
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Busy / blocked time: diagonal hatch, readable without colour. */
+@utility hatch {
+  background-image: repeating-linear-gradient(135deg, transparent 0 5px, rgb(26 28 30 / 0.09) 5px 6px);
+}

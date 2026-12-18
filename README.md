@@ -11,6 +11,13 @@ Built for AWS Winter Hacks 2026.
 - [EkPhone — A school week on one shared phone.pdf](<EkPhone — A school week on one shared phone.pdf>): the pitch deck
 - [EkPhone _ Product blueprint.pdf](<EkPhone _ Product blueprint.pdf>): the product blueprint
 
+## Frontend (T3)
+
+- [frontend/](frontend/): React + Vite web app for parents, teachers and the coordinator. Run `npm install` then `npm run dev` in `frontend/` to try it on mock data at http://localhost:5180.
+- [docs/SCREENS.md](docs/SCREENS.md): every screen as a screenshot, also as [one PDF](docs/EkPhone-screens.pdf)
+- [docs/INTEGRATION.md](docs/INTEGRATION.md): how to connect the backend (routes, shapes, auth, errors)
+- [docs/WIREFRAMES.md](docs/WIREFRAMES.md): screen specs and user flows
+
 ## Working together
 
 1. Clone the repo: `git clone https://github.com/gurseeratkaur1/ekphone.git`
