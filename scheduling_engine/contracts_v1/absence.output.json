@@ -1,0 +1,353 @@
+{
+  "schemaVersion": 1,
+  "runId": "ab46fa17-d3cc-4ffa-9602-a00000000002",
+  "inputDigest": "6c67409b71f15e07b28b49de00ba351a2d173876f3da8f54789e5e8797577760",
+  "scoringRevision": "squared_v1",
+  "status": "OPTIMAL",
+  "stages": [
+    {
+      "name": "ACCESS",
+      "solverStatus": "OPTIMAL",
+      "optimum": 17,
+      "elapsedMs": 36
+    },
+    {
+      "name": "FAIRNESS",
+      "solverStatus": "OPTIMAL",
+      "optimum": 1067,
+      "elapsedMs": 36
+    },
+    {
+      "name": "SUBJECT",
+      "solverStatus": "OPTIMAL",
+      "optimum": 1,
+      "elapsedMs": 23
+    },
+    {
+      "name": "RECOVER",
+      "solverStatus": "OPTIMAL",
+      "optimum": 17,
+      "elapsedMs": 18
+    },
+    {
+      "name": "MOVES",
+      "solverStatus": "OPTIMAL",
+      "optimum": 4,
+      "elapsedMs": 28
+    }
+  ],
+  "placements": [
+    {
+      "lessonId": "1A_eng",
+      "slotId": "S10"
+    },
+    {
+      "lessonId": "1A_evs",
+      "slotId": "S04"
+    },
+    {
+      "lessonId": "1A_hindi",
+      "slotId": "S02"
+    },
+    {
+      "lessonId": "3B_eng",
+      "slotId": "S07"
+    },
+    {
+      "lessonId": "3B_evs",
+      "slotId": "S05"
+    },
+    {
+      "lessonId": "3B_hindi",
+      "slotId": "S01"
+    },
+    {
+      "lessonId": "5C_eng",
+      "slotId": "S09"
+    },
+    {
+      "lessonId": "5C_evs",
+      "slotId": "S02"
+    },
+    {
+      "lessonId": "5C_hindi",
+      "slotId": "S06"
+    }
+  ],
+  "allocations": [
+    {
+      "lessonId": "3B_hindi",
+      "slotId": "S01",
+      "householdId": "H1",
+      "childIds": [
+        "ananya"
+      ]
+    },
+    {
+      "lessonId": "1A_hindi",
+      "slotId": "S02",
+      "householdId": "H1",
+      "childIds": [
+        "meera"
+      ]
+    },
+    {
+      "lessonId": "1A_evs",
+      "slotId": "S04",
+      "householdId": "H1",
+      "childIds": [
+        "meera"
+      ]
+    },
+    {
+      "lessonId": "3B_evs",
+      "slotId": "S05",
+      "householdId": "H1",
+      "childIds": [
+        "ananya"
+      ]
+    },
+    {
+      "lessonId": "5C_hindi",
+      "slotId": "S06",
+      "householdId": "H1",
+      "childIds": [
+        "kabir"
+      ]
+    },
+    {
+      "lessonId": "3B_eng",
+      "slotId": "S07",
+      "householdId": "H1",
+      "childIds": [
+        "ananya"
+      ]
+    },
+    {
+      "lessonId": "5C_eng",
+      "slotId": "S09",
+      "householdId": "H1",
+      "childIds": [
+        "kabir"
+      ]
+    },
+    {
+      "lessonId": "1A_eng",
+      "slotId": "S10",
+      "householdId": "H1",
+      "childIds": [
+        "meera"
+      ]
+    },
+    {
+      "lessonId": "3B_hindi",
+      "slotId": "S01",
+      "householdId": "H2",
+      "childIds": [
+        "arjun",
+        "isha"
+      ]
+    },
+    {
+      "lessonId": "3B_evs",
+      "slotId": "S05",
+      "householdId": "H2",
+      "childIds": [
+        "arjun",
+        "isha"
+      ]
+    },
+    {
+      "lessonId": "3B_eng",
+      "slotId": "S07",
+      "householdId": "H2",
+      "childIds": [
+        "arjun",
+        "isha"
+      ]
+    },
+    {
+      "lessonId": "5C_evs",
+      "slotId": "S02",
+      "householdId": "H3",
+      "childIds": [
+        "riya"
+      ]
+    },
+    {
+      "lessonId": "5C_hindi",
+      "slotId": "S06",
+      "householdId": "H3",
+      "childIds": [
+        "riya"
+      ]
+    },
+    {
+      "lessonId": "5C_eng",
+      "slotId": "S09",
+      "householdId": "H3",
+      "childIds": [
+        "riya"
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "childId": "ananya",
+      "lessonId": "3B_eng",
+      "outcome": "OFFERED",
+      "reasonCode": null
+    },
+    {
+      "childId": "ananya",
+      "lessonId": "3B_evs",
+      "outcome": "OFFERED",
+      "reasonCode": null
+    },
+    {
+      "childId": "ananya",
+      "lessonId": "3B_hindi",
+      "outcome": "OFFERED",
+      "reasonCode": null
+    },
+    {
+      "childId": "ananya",
+      "lessonId": "3B_math",
+      "outcome": "CANCELLED",
+      "reasonCode": null
+    },
+    {
+      "childId": "arjun",
+      "lessonId": "3B_eng",
+      "outcome": "OFFERED",
+      "reasonCode": "SHARED_LESSON"
+    },
+    {
+      "childId": "arjun",
+      "lessonId": "3B_evs",
+      "outcome": "OFFERED",
+      "reasonCode": "SHARED_LESSON"
+    },
+    {
+      "childId": "arjun",
+      "lessonId": "3B_hindi",
+      "outcome": "OFFERED",
+      "reasonCode": "SHARED_LESSON"
+    },
+    {
+      "childId": "arjun",
+      "lessonId": "3B_math",
+      "outcome": "CANCELLED",
+      "reasonCode": null
+    },
+    {
+      "childId": "isha",
+      "lessonId": "3B_eng",
+      "outcome": "OFFERED",
+      "reasonCode": "SHARED_LESSON"
+    },
+    {
+      "childId": "isha",
+      "lessonId": "3B_evs",
+      "outcome": "OFFERED",
+      "reasonCode": "SHARED_LESSON"
+    },
+    {
+      "childId": "isha",
+      "lessonId": "3B_hindi",
+      "outcome": "OFFERED",
+      "reasonCode": "SHARED_LESSON"
+    },
+    {
+      "childId": "isha",
+      "lessonId": "3B_math",
+      "outcome": "CANCELLED",
+      "reasonCode": null
+    },
+    {
+      "childId": "kabir",
+      "lessonId": "5C_eng",
+      "outcome": "OFFERED",
+      "reasonCode": null
+    },
+    {
+      "childId": "kabir",
+      "lessonId": "5C_evs",
+      "outcome": "CLASH",
+      "reasonCode": "PRIOR_CLASH"
+    },
+    {
+      "childId": "kabir",
+      "lessonId": "5C_hindi",
+      "outcome": "OFFERED",
+      "reasonCode": null
+    },
+    {
+      "childId": "kabir",
+      "lessonId": "5C_math",
+      "outcome": "CANCELLED",
+      "reasonCode": null
+    },
+    {
+      "childId": "meera",
+      "lessonId": "1A_eng",
+      "outcome": "OFFERED",
+      "reasonCode": null
+    },
+    {
+      "childId": "meera",
+      "lessonId": "1A_evs",
+      "outcome": "OFFERED",
+      "reasonCode": null
+    },
+    {
+      "childId": "meera",
+      "lessonId": "1A_hindi",
+      "outcome": "OFFERED",
+      "reasonCode": "PRIOR_CLASH"
+    },
+    {
+      "childId": "meera",
+      "lessonId": "1A_math",
+      "outcome": "CANCELLED",
+      "reasonCode": null
+    },
+    {
+      "childId": "riya",
+      "lessonId": "5C_eng",
+      "outcome": "OFFERED",
+      "reasonCode": null
+    },
+    {
+      "childId": "riya",
+      "lessonId": "5C_evs",
+      "outcome": "OFFERED",
+      "reasonCode": null
+    },
+    {
+      "childId": "riya",
+      "lessonId": "5C_hindi",
+      "outcome": "OFFERED",
+      "reasonCode": null
+    },
+    {
+      "childId": "riya",
+      "lessonId": "5C_math",
+      "outcome": "CANCELLED",
+      "reasonCode": null
+    }
+  ],
+  "totals": {
+    "required": 18,
+    "accessible": 17,
+    "maxAccessible": 17,
+    "minAccessible": 17,
+    "blocked": 0,
+    "clashLosses": 1,
+    "cancelledLessons": 3,
+    "movedLessons": 4,
+    "fairnessPenalty": 1067,
+    "subjectPenalty": 1
+  },
+  "failure": null
+}

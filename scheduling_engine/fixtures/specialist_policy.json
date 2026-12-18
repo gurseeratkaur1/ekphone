@@ -1,0 +1,10 @@
+{
+  "policyId": "specialist",
+  "version": 1,
+  "accessLossBps": 0,
+  "scoringRevision": "squared_v1",
+  "seed": 1,
+  "workers": 1,
+  "maxConsecutive": 2,
+  "maxSpanMinutes": 360
+}

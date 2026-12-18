@@ -1,0 +1,478 @@
+{
+  "$defs": {
+    "Allocation": {
+      "additionalProperties": false,
+      "properties": {
+        "lessonId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Lessonid",
+          "type": "string"
+        },
+        "slotId": {
+          "pattern": "^S(0[1-9]|10)$",
+          "title": "Slotid",
+          "type": "string"
+        },
+        "householdId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Householdid",
+          "type": "string"
+        },
+        "childIds": {
+          "items": {
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "title": "Childids",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "lessonId",
+        "slotId",
+        "householdId",
+        "childIds"
+      ],
+      "title": "Allocation",
+      "type": "object"
+    },
+    "ChildOutcome": {
+      "additionalProperties": false,
+      "properties": {
+        "childId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Childid",
+          "type": "string"
+        },
+        "lessonId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Lessonid",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "OFFERED",
+            "CLASH",
+            "BLOCKED",
+            "CANCELLED"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "reasonCode": {
+          "anyOf": [
+            {
+              "enum": [
+                "PRIOR_CLASH",
+                "SUBJECT_HISTORY",
+                "SHARED_LESSON",
+                "TIE"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Reasoncode"
+        }
+      },
+      "required": [
+        "childId",
+        "lessonId",
+        "outcome",
+        "reasonCode"
+      ],
+      "title": "ChildOutcome",
+      "type": "object"
+    },
+    "Failure": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "phase": {
+          "title": "Phase",
+          "type": "string"
+        },
+        "retryable": {
+          "title": "Retryable",
+          "type": "boolean"
+        },
+        "violations": {
+          "items": {
+            "$ref": "#/$defs/Violation"
+          },
+          "title": "Violations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "code",
+        "phase",
+        "retryable",
+        "violations"
+      ],
+      "title": "Failure",
+      "type": "object"
+    },
+    "Placement": {
+      "additionalProperties": false,
+      "properties": {
+        "lessonId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Lessonid",
+          "type": "string"
+        },
+        "slotId": {
+          "pattern": "^S(0[1-9]|10)$",
+          "title": "Slotid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lessonId",
+        "slotId"
+      ],
+      "title": "Placement",
+      "type": "object"
+    },
+    "Stage": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "enum": [
+            "ACCESS",
+            "FAIRNESS",
+            "SUBJECT",
+            "RECOVER",
+            "MOVES"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "solverStatus": {
+          "enum": [
+            "OPTIMAL",
+            "FEASIBLE",
+            "INFEASIBLE",
+            "UNKNOWN",
+            "MODEL_INVALID"
+          ],
+          "title": "Solverstatus",
+          "type": "string"
+        },
+        "optimum": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Optimum"
+        },
+        "elapsedMs": {
+          "minimum": 0,
+          "title": "Elapsedms",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "solverStatus",
+        "optimum",
+        "elapsedMs"
+      ],
+      "title": "Stage",
+      "type": "object"
+    },
+    "Totals": {
+      "additionalProperties": false,
+      "properties": {
+        "required": {
+          "minimum": 0,
+          "title": "Required",
+          "type": "integer"
+        },
+        "accessible": {
+          "minimum": 0,
+          "title": "Accessible",
+          "type": "integer"
+        },
+        "maxAccessible": {
+          "minimum": 0,
+          "title": "Maxaccessible",
+          "type": "integer"
+        },
+        "minAccessible": {
+          "minimum": 0,
+          "title": "Minaccessible",
+          "type": "integer"
+        },
+        "blocked": {
+          "minimum": 0,
+          "title": "Blocked",
+          "type": "integer"
+        },
+        "clashLosses": {
+          "minimum": 0,
+          "title": "Clashlosses",
+          "type": "integer"
+        },
+        "cancelledLessons": {
+          "minimum": 0,
+          "title": "Cancelledlessons",
+          "type": "integer"
+        },
+        "movedLessons": {
+          "minimum": 0,
+          "title": "Movedlessons",
+          "type": "integer"
+        },
+        "fairnessPenalty": {
+          "minimum": 0,
+          "title": "Fairnesspenalty",
+          "type": "integer"
+        },
+        "subjectPenalty": {
+          "minimum": 0,
+          "title": "Subjectpenalty",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "required",
+        "accessible",
+        "maxAccessible",
+        "minAccessible",
+        "blocked",
+        "clashLosses",
+        "cancelledLessons",
+        "movedLessons",
+        "fairnessPenalty",
+        "subjectPenalty"
+      ],
+      "title": "Totals",
+      "type": "object"
+    },
+    "Violation": {
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "title": "Rule",
+          "type": "string"
+        },
+        "entityIds": {
+          "items": {
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "title": "Entityids",
+          "type": "array"
+        },
+        "slots": {
+          "items": {
+            "pattern": "^S(0[1-9]|10)$",
+            "type": "string"
+          },
+          "title": "Slots",
+          "type": "array"
+        },
+        "actual": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actual"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Limit"
+        }
+      },
+      "required": [
+        "rule",
+        "entityIds",
+        "slots",
+        "actual",
+        "limit"
+      ],
+      "title": "Violation",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "title": "Schemaversion",
+      "type": "integer"
+    },
+    "runId": {
+      "format": "uuid",
+      "title": "Runid",
+      "type": "string"
+    },
+    "inputDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Inputdigest",
+      "type": "string"
+    },
+    "scoringRevision": {
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "title": "Scoringrevision",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "OPTIMAL",
+        "INFEASIBLE",
+        "INCOMPLETE",
+        "TIMEOUT",
+        "INVALID"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "stages": {
+      "items": {
+        "$ref": "#/$defs/Stage"
+      },
+      "title": "Stages",
+      "type": "array",
+      "maxItems": 5
+    },
+    "placements": {
+      "items": {
+        "$ref": "#/$defs/Placement"
+      },
+      "title": "Placements",
+      "type": "array"
+    },
+    "allocations": {
+      "items": {
+        "$ref": "#/$defs/Allocation"
+      },
+      "title": "Allocations",
+      "type": "array"
+    },
+    "outcomes": {
+      "items": {
+        "$ref": "#/$defs/ChildOutcome"
+      },
+      "title": "Outcomes",
+      "type": "array"
+    },
+    "totals": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Totals"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "failure": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Failure"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "runId",
+    "inputDigest",
+    "scoringRevision",
+    "status",
+    "stages",
+    "placements",
+    "allocations",
+    "outcomes",
+    "totals",
+    "failure"
+  ],
+  "title": "SolveOutput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "if": {
+    "properties": {
+      "status": {
+        "const": "OPTIMAL"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "stages": {
+        "minItems": 5,
+        "items": {
+          "properties": {
+            "solverStatus": {
+              "const": "OPTIMAL"
+            },
+            "optimum": {
+              "type": "integer"
+            }
+          }
+        }
+      },
+      "totals": {
+        "type": "object"
+      },
+      "failure": {
+        "type": "null"
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "placements": {
+        "maxItems": 0
+      },
+      "allocations": {
+        "maxItems": 0
+      },
+      "outcomes": {
+        "maxItems": 0
+      },
+      "totals": {
+        "type": "null"
+      },
+      "failure": {
+        "type": "object"
+      }
+    }
+  }
+}
