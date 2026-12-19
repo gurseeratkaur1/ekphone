@@ -2,4 +2,8 @@ __pycache__/
 *.py[cod]
 .venv/
 .env*
+!.env.example
+AGENTS.md
 local/
+node_modules/
+dist/

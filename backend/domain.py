@@ -8,9 +8,8 @@ from zoneinfo import ZoneInfo
 
 IST = ZoneInfo("Asia/Kolkata")
 OFFSET = timedelta(seconds=int(os.getenv("DEMO_OFFSET_SECONDS", "0")))
-MIN_RUN_MS = 180_000
 RESERVE_MS = 60_000
-SOLVER_MAX_BUDGET_MS = 15_000
+SOLVER_MAX_BUDGET_MS = 120_000
 SLOTS = tuple(f"S{i:02}" for i in range(1, 11))
 SUBJECTS = ("ENGLISH", "HINDI", "MATHS", "ENVIRONMENTAL_STUDIES")
 OUTCOMES = ("CANCELLED", "BLOCKED", "OFFERED", "CLASH")
@@ -53,17 +52,13 @@ def nine(day):
 
 
 def window(role, day, current):
-    until = nine(day) - current
     if role == "COORDINATOR":
-        if until > timedelta(hours=1):
-            return "TOO_EARLY"
-        if until < timedelta(milliseconds=MIN_RUN_MS):
-            return "WINDOW_CLOSED"
-    else:
-        if until > timedelta(hours=15 if role == "PARENT" else 9):
-            return "TOO_EARLY"
-        if until <= timedelta(hours=1):
-            return "WINDOW_CLOSED"
+        return None  # The coordinator may make the plan at any time.
+    until = nine(day) - current
+    if until > timedelta(hours=15 if role == "PARENT" else 9):
+        return "TOO_EARLY"
+    if until <= timedelta(hours=1):
+        return "WINDOW_CLOSED"
     return None
 
 

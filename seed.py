@@ -75,6 +75,8 @@ def main():
                         help="Create missing records and configured Cognito users in AWS")
     args = parser.parse_args()
     config = load(args.config)
+    if not config.get("joinHost") or config["joinHost"].endswith(".invalid"):
+        raise SystemExit("Set joinHost to the school's meeting hostname before seeding.")
     if config["fixture"] == "small" and not config.get("demoInput"):
         raise SystemExit("Set demoInput to the solver team's small SolveInput v1 JSON file.")
     demo = load(config["demoInput"]) if config["fixture"] == "small" else None

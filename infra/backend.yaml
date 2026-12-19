@@ -64,7 +64,8 @@ Resources:
       AllowedOAuthFlowsUserPoolClient: true
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, ekphone/access]
-      CallbackURLs: [!Ref CallbackUrl]
+      CallbackURLs: [!Ref CallbackUrl, !Sub 'https://${Web.DomainName}/callback']
+      LogoutURLs: [!Ref CallbackUrl, !Sub 'https://${Web.DomainName}/callback']
       SupportedIdentityProviders: [COGNITO]
 
   WorkerRole:
@@ -149,6 +150,8 @@ Resources:
       Code: {ImageUri: !Ref ImageUri}
       ImageConfig:
         Command: [backend.api.api]
+      # 128 MB gets so little CPU that one school-day read took 1-3 s.
+      MemorySize: 1024
       Timeout: 29
       Environment:
         Variables:
@@ -161,6 +164,62 @@ Resources:
     Properties:
       Name: !Ref AWS::StackName
       ProtocolType: HTTP
+  WebFiles:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+  WebAccess:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Ref WebFiles
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+  Web:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        DefaultRootObject: index.html
+        Origins:
+          - Id: site
+            DomainName: !GetAtt WebFiles.RegionalDomainName
+            OriginAccessControlId: !GetAtt WebAccess.Id
+            S3OriginConfig: {OriginAccessIdentity: ''}
+          - Id: api
+            DomainName: !Select [2, !Split ['/', !GetAtt Gateway.ApiEndpoint]]
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+        DefaultCacheBehavior:
+          TargetOriginId: site
+          ViewerProtocolPolicy: redirect-to-https
+          Compress: true
+          # CachingOptimized. HTML is uploaded with no-cache.
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+        CacheBehaviors:
+          - PathPattern: /v1/*
+            TargetOriginId: api
+            ViewerProtocolPolicy: https-only
+            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+            # CachingDisabled and AllViewerExceptHostHeader preserve bearer tokens.
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+  WebRead:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref WebFiles
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudfront.amazonaws.com}
+            Action: s3:GetObject
+            Resource: !Sub '${WebFiles.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Web}'
   Auth:
     Type: AWS::ApiGatewayV2::Authorizer
     Properties:
@@ -232,6 +291,10 @@ Resources:
       AutoDeploy: true
 
 Outputs:
+  WebUrl:
+    Value: !Sub 'https://${Web.DomainName}'
+  WebBucket:
+    Value: !Ref WebFiles
   ApiUrl:
     Value: !GetAtt Gateway.ApiEndpoint
   TableName:

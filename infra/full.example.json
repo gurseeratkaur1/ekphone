@@ -2,8 +2,8 @@
   "datasetId": "D1",
   "fixture": "full",
   "joinedOn": "2026-12-01",
-  "schoolDates": ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18"],
-  "joinHost": "meet.example.invalid",
+  "schoolDates": ["2026-12-21", "2026-12-22", "2026-12-23", "2026-12-24", "2026-12-28"],
+  "joinHost": "",
   "accounts": [
     {"username": "coordinator", "role": "COORDINATOR"},
     {"username": "parent-h1", "role": "PARENT", "householdId": "H1"},

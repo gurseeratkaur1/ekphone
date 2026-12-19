@@ -16,10 +16,10 @@ def teacher_mark(mark, editable):
 def phase_for(day, run, current):
     if run and run["state"] == "PUBLISHED":
         return "PUBLISHED"
-    if current >= nine(day):
-        return "FALLBACK"
     if run and run["state"] == "RUNNING":
         return "GENERATING"
+    if current >= nine(day):
+        return "FALLBACK"
     return "OPEN"
 
 

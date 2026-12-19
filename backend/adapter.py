@@ -34,8 +34,8 @@ def build_request(run, dataset, children, teachers, lessons, availability, atten
                    for b in dataset["blocks"]],
         "pupils": pupils, "phones": phones, "teachers": duties, "lessons": tasks, "history": history,
         "policy": {"policyId": "specialist", "version": 1, "accessLossBps": p["accessLossBps"],
-                   "scoringRevision": "squared_v1", "seed": 1, "workers": 1,
-                   "maxConsecutive": p["maxConsecutive"], "maxSpanMinutes": 360},
+                   "scoringRevision": "squared_v1", "seed": 1,
+                   "maxConsecutive": p["maxConsecutive"]},
         "budgetMs": budget_ms}
     request["inputDigest"] = input_digest(request)
     return request

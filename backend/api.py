@@ -9,7 +9,7 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-from .domain import (SLOTS, encode, fields, instant, nine, now,
+from .domain import (SLOTS, encode, fields, instant, now,
                      run_status, valid_date, valid_id, window)
 from .store import STORAGE_ERRORS, Conflict, Store
 from .views import day_view, phone, teacher_mark
@@ -160,12 +160,11 @@ def invoke(store, run):
 
 def start(store, dataset, day, previous):
     can_start(previous)
-    check_window("COORDINATOR", day)
     refs = previous["priorPublishedRuns"] if previous else store.prior(dataset, day)
     run_id = str(uuid4())
-    current = check_window("COORDINATOR", day)
+    current = now()
     run = dict(datasetId=dataset, date=day, runId=run_id, state="RUNNING",
-               startedAt=instant(current), expiresAt=instant(min(current + timedelta(minutes=14), nine(day))),
+               startedAt=instant(current), expiresAt=instant(current + timedelta(minutes=14)),
                finishedAt=None, failureReason=None, priorPublishedRuns=refs,
                workerId=None, placements=[], totals=None)
     try:

@@ -36,6 +36,11 @@ def run_pk(dataset, run_id):
     return f"RUN#{dataset}#{run_id}"
 
 
+# ponytail: never invalidated; fine while a dataset's roster is immutable (changes use a new
+# datasetId). Clear or key by version once school data can be edited in place.
+_CONFIG = {}
+
+
 class Conflict(Exception):
     pass
 
@@ -86,6 +91,11 @@ class Store:
             args["ExclusiveStartKey"] = page["LastEvaluatedKey"]
 
     def config(self, dataset):
+        if dataset not in _CONFIG:
+            _CONFIG[dataset] = self._config(dataset)
+        return _CONFIG[dataset]
+
+    def _config(self, dataset):
         school = {"SECTION": [], "HOUSEHOLD": [], "CHILD": [], "TEACHER": [], "LESSON": []}
         for sk, row in self.query(f"CONFIG#{dataset}"):
             if sk == "SETTINGS":

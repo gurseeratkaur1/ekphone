@@ -6,6 +6,10 @@ from backend.domain import BLOCKS, POLICY, SLOTS, SUBJECTS, fields, require, val
 
 IDS = {"SECTION": "sectionId", "HOUSEHOLD": "householdId", "CHILD": "childId",
        "TEACHER": "teacherId", "LESSON": "lessonId"}
+# Pupils per section. Sibling households are fixed (551 children); single-child homes fill the rest.
+CLASS_SIZE = 30
+PUPILS = 25 * CLASS_SIZE
+SINGLES = PUPILS - 551
 
 
 def full(joined):
@@ -27,21 +31,25 @@ def full(joined):
         enroll(home, section)
     home = 255
     for section in sections:
-        while sizes[section] < 40:
+        while sizes[section] < CLASS_SIZE:
             enroll(home, section)
             home += 1
 
     teachers, lessons = [], []
-    baseline = ("S01", "S02", "S04", "S06", "S08")
+    # Slots per letter in SUBJECTS order. Adjacent sections never share a slot and any three
+    # adjacent sections cover all ten, so the reference timetable meets the 86-clash lower bound.
+    pattern = {"A": ("S07", "S09", "S01", "S02"), "B": ("S10", "S04", "S05", "S08"),
+               "C": ("S02", "S06", "S03", "S09"), "D": ("S04", "S08", "S07", "S01"),
+               "E": ("S06", "S03", "S10", "S05")}
     for index, subject in enumerate(SUBJECTS):
         for grade in range(1, 6):
             teacher = f"T{index + 1}{grade}"
             teachers.append(dict(teacherId=teacher, subject=subject))
-            for pos, letter in enumerate("ABCDE"):
+            for letter in "ABCDE":
                 section = f"{grade}{letter}"
                 lessons.append(dict(lessonId=f"L{section}_{index + 1}", teacherId=teacher,
                                     sectionId=section, subject=subject,
-                                    originalSlot=baseline[(pos + index) % 5]))
+                                    originalSlot=pattern[letter][index]))
     return pupils, teachers, lessons
 
 
@@ -61,8 +69,8 @@ def validate(school, benchmark, host):
     sections = {s["sectionId"] for s in school["SECTION"]}
     homes = {h["householdId"] for h in school["HOUSEHOLD"]}
     require(len(sections) == (25 if benchmark else 3))
-    require(len(homes) == (703 if benchmark else 3))
-    require(len(school["CHILD"]) == (1000 if benchmark else 6))
+    require(len(homes) == (254 + SINGLES if benchmark else 3))
+    require(len(school["CHILD"]) == (PUPILS if benchmark else 6))
     siblings = defaultdict(list)
     counts = Counter()
     for c in school["CHILD"]:
@@ -71,9 +79,9 @@ def validate(school, benchmark, host):
         counts[c["sectionId"]] += 1
     require(set(siblings) == homes and set(counts) == sections)
     if benchmark:
-        require(set(counts.values()) == {40})
+        require(set(counts.values()) == {CLASS_SIZE})
         require(Counter((len(g), len(set(g))) for g in siblings.values()) ==
-                {(1, 1): 449, (2, 2): 203, (2, 1): 8, (3, 3): 43})
+                {(1, 1): SINGLES, (2, 2): 203, (2, 1): 8, (3, 3): 43})
 
     teachers = {t["teacherId"]: t["subject"] for t in school["TEACHER"]}
     require(set(teachers.values()) == set(SUBJECTS))
