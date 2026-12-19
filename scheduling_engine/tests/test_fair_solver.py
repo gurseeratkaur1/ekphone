@@ -230,7 +230,7 @@ def test_missing_or_corrupted_history_fails_closed():
 
 @pytest.mark.parametrize("change", [
     {"accessLossBps": -1}, {"accessLossBps": 10001}, {"accessLossBps": False},
-    {"workers": 2}, {"seed": True}, {"scoringRevision": "other"}, {"maxSpanMinutes": 390},
+    {"workers": 0}, {"workers": 7}, {"workers": True}, {"seed": True}, {"scoringRevision": "other"}, {"maxSpanMinutes": 390},
 ])
 def test_unsupported_policy(change):
     with pytest.raises(ValidationError):
@@ -255,4 +255,4 @@ def test_failure_after_access_does_not_release_partial_assignments(monkeypatch, 
     monkeypatch.setattr(cp.CpSolver, "solve", interrupt)
     with pytest.raises(StageFailure, match=f"FAIRNESS {code}"):
         solve_fair(all_present(), history=(), policy=DEMO_POLICY)
-    assert 0 < calls[1] < calls[0] <= 15
+    assert 0 < calls[1] <= 15 < calls[0] <= 60

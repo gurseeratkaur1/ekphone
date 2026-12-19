@@ -38,7 +38,7 @@ def check_day(day, result):
         teacher_slots[task.teacher_id].append(blocks[slot])
     for calendar in teacher_slots.values():
         calendar.sort(key=lambda block: block.start_minute)
-        assert calendar[-1].reserved_end_minute - calendar[0].start_minute <= 360
+        assert calendar[-1].reserved_end_minute - calendar[0].start_minute <= 480
         streak = 1
         for a, b in zip(calendar, calendar[1:]):
             assert b.start_minute >= a.reserved_end_minute
@@ -167,7 +167,7 @@ def test_free_phone_cannot_be_idle_even_without_an_objective():
 @pytest.mark.parametrize("slots,allowed", [
     (("S04", "S05", "S06"), True), (("S05", "S06", "S07"), True),
     (("S03", "S04", "S05"), False), (("S06", "S07", "S08"), False),
-    (("S02", "S06", "S09"), False), (("S01", "S01", "S03"), False),
+    (("S01", "S06", "S10"), True), (("S01", "S01", "S03"), False),
 ])
 def test_specialist_reservations(slots, allowed):
     problem = AccessModel(all_present())

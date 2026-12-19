@@ -1,0 +1,23 @@
+{
+  "synthetic baseline": {
+    "accessible": 2422,
+    "missed": 578,
+    "householdsByLosses": {
+      "4": 43,
+      "2": 203,
+      "0": 207
+    },
+    "accessPercent": 80.73,
+    "fairness": 129919
+  },
+  "optimized": {
+    "accessible": 2914,
+    "missed": 86,
+    "householdsByLosses": {
+      "2": 43,
+      "0": 410
+    },
+    "accessPercent": 97.13,
+    "fairness": 14319
+  }
+}

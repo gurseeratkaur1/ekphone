@@ -41,6 +41,40 @@
       "title": "Allocation",
       "type": "object"
     },
+    "BackendOutcome": {
+      "additionalProperties": false,
+      "properties": {
+        "childId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Childid",
+          "type": "string"
+        },
+        "lessonId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Lessonid",
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "OFFERED",
+            "CLASH",
+            "BLOCKED",
+            "CANCELLED"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        }
+      },
+      "required": [
+        "childId",
+        "lessonId",
+        "outcome"
+      ],
+      "title": "BackendOutcome",
+      "type": "object"
+    },
     "ChildOutcome": {
       "additionalProperties": false,
       "properties": {
@@ -352,6 +386,7 @@
     "status": {
       "enum": [
         "OPTIMAL",
+        "FEASIBLE",
         "INFEASIBLE",
         "INCOMPLETE",
         "TIMEOUT",
@@ -383,11 +418,21 @@
       "type": "array"
     },
     "outcomes": {
-      "items": {
-        "$ref": "#/$defs/ChildOutcome"
-      },
-      "title": "Outcomes",
-      "type": "array"
+      "anyOf": [
+        {
+          "items": {
+            "$ref": "#/$defs/ChildOutcome"
+          },
+          "type": "array"
+        },
+        {
+          "items": {
+            "$ref": "#/$defs/BackendOutcome"
+          },
+          "type": "array"
+        }
+      ],
+      "title": "Outcomes"
     },
     "totals": {
       "anyOf": [
@@ -429,7 +474,10 @@
   "if": {
     "properties": {
       "status": {
-        "const": "OPTIMAL"
+        "enum": [
+          "OPTIMAL",
+          "FEASIBLE"
+        ]
       }
     }
   },
@@ -440,7 +488,10 @@
         "items": {
           "properties": {
             "solverStatus": {
-              "const": "OPTIMAL"
+              "enum": [
+                "OPTIMAL",
+                "FEASIBLE"
+              ]
             },
             "optimum": {
               "type": "integer"

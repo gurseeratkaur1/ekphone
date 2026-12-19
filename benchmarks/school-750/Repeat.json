@@ -1,0 +1,54 @@
+{
+  "budgetMs": 60000,
+  "elapsedMs": 43110,
+  "status": "OPTIMAL",
+  "allFiveProven": false,
+  "stages": [
+    {
+      "name": "ACCESS",
+      "solverStatus": "OPTIMAL",
+      "optimum": 2914,
+      "elapsedMs": 4227
+    },
+    {
+      "name": "FAIRNESS",
+      "solverStatus": "FEASIBLE",
+      "optimum": 14319,
+      "elapsedMs": 14817
+    },
+    {
+      "name": "SUBJECT",
+      "solverStatus": "FEASIBLE",
+      "optimum": 86,
+      "elapsedMs": 844
+    },
+    {
+      "name": "RECOVER",
+      "solverStatus": "FEASIBLE",
+      "optimum": 2914,
+      "elapsedMs": 453
+    },
+    {
+      "name": "MOVES",
+      "solverStatus": "FEASIBLE",
+      "optimum": 50,
+      "elapsedMs": 22552
+    }
+  ],
+  "totals": {
+    "required": 3000,
+    "accessible": 2914,
+    "maxAccessible": 2914,
+    "minAccessible": 2884,
+    "blocked": 0,
+    "clashLosses": 86,
+    "cancelledLessons": 0,
+    "movedLessons": 50,
+    "fairnessPenalty": 14319,
+    "subjectPenalty": 86
+  },
+  "checksPassed": {
+    "CheckReport-750.json": true,
+    "BackendCheck-750.json": true
+  }
+}

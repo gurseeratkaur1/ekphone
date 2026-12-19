@@ -255,7 +255,7 @@
   ],
   "schemaVersion": 1,
   "runId": "ab46fa17-d3cc-4ffa-9602-a00000000003",
-  "inputDigest": "b44092da01c3ead6aa9b2aef5e0aa4a7b0deab4546e3d057e6eaa6aaa0bb89df",
+  "inputDigest": "2cc6779a8c14320296bb4f1075d4da794a6fa0814dbb2fd2abac278e55ccd2ca",
   "history": [
     {
       "date": "2026-12-16",
@@ -554,7 +554,7 @@
     "seed": 1,
     "workers": 1,
     "maxConsecutive": 2,
-    "maxSpanMinutes": 360
+    "maxSpanMinutes": 480
   },
   "budgetMs": 0
 }

@@ -68,8 +68,8 @@ class Lesson(Record):
 
 def _check_teacher_hours(blocks: list[Block], teacher_id: str) -> None:
     blocks = sorted(blocks, key=lambda b: b.start_minute)
-    if blocks[-1].reserved_end_minute - blocks[0].start_minute > 360:
-        raise ValueError(f"{teacher_id} exceeds the six-hour span")
+    if blocks[-1].reserved_end_minute - blocks[0].start_minute > 480:
+        raise ValueError(f"{teacher_id} exceeds the eight-hour span")
     streak = 1
     for previous, current in zip(blocks, blocks[1:]):
         # A free block or the 30-minute lunch gap breaks a teaching streak.
@@ -115,8 +115,8 @@ class School(Record):
                 raise ValueError(f"unknown household or section for {child.child_id}")
 
         specialists = {t.teacher_id: t.subject for t in self.teachers}
-        if len(specialists) != len(SUBJECTS) or set(specialists.values()) != set(SUBJECTS):
-            raise ValueError("demo requires one specialist for each of the four subjects")
+        if set(specialists.values()) != set(SUBJECTS):
+            raise ValueError("expected at least one specialist for each of the four subjects")
         expected = {(s, subject) for s in sections for subject in SUBJECTS}
         actual = {(l.section_id, l.subject) for l in self.lessons}
         if actual != expected or len(self.lessons) != len(expected):

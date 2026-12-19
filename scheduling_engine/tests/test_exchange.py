@@ -75,7 +75,10 @@ def test_file_exchange_including_schema_and_fresh_solve(case, score):
             assert len(output["stages"]) == 5
         else:
             assert output["status"] == "TIMEOUT" and output["failure"]["retryable"]
-            assert output["totals"] is None and not output["stages"]
+            # A stage may be listed as UNKNOWN, but it never carries a value.
+            assert output["totals"] is None
+            assert all(s["solverStatus"] == "UNKNOWN" and s["optimum"] is None
+                       for s in output["stages"])
             assert output["allocations"] == output["placements"] == output["outcomes"] == []
 
 
@@ -98,7 +101,7 @@ def test_run_identity_and_budget_do_not_change_business_hash(data):
     (("blocks", 5, "startMinute"), 765),
     (("policy", "scoringRevision"), "unsupported"),
     (("policy", "seed"), True),
-    (("budgetMs",), 15001),
+    (("budgetMs",), -1),
     (("lessons", 0, "cancelled"), True),
     (("pupils", 0, "displayName"), "PRIVATE_NAME"),
     (("lessons", 0, "joinUrl"), "https://private.invalid/private-link"),
@@ -150,6 +153,54 @@ def test_second_stage_failure_keeps_diagnostics_only(data, monkeypatch, status, 
     assert result.stages[0].optimum == 22 and result.stages[1].optimum is None
     assert not result.placements and not result.allocations and not result.outcomes and result.totals is None
     Draft202012Validator(saved("SolveOutput.schema.json")).validate(wire_dict(result))
+
+
+@pytest.mark.parametrize("budget", [60000, 1800000])
+def test_verified_feasible_suffix_passes(data, monkeypatch, budget):
+    from scheduling_engine.checker import check
+    original = cp.CpSolver.solve
+    calls = []
+
+    def interrupt(self, model):
+        calls.append(self.parameters.max_time_in_seconds)
+        if len(calls) == 3:
+            return cp.UNKNOWN  # Use the carried witness for RECOVER and MOVES.
+        status = original(self, model)
+        assert status == cp.OPTIMAL
+        return cp.FEASIBLE if len(calls) == 2 else status
+
+    monkeypatch.setattr(cp.CpSolver, "solve", interrupt)
+    data["budgetMs"] = budget
+    output = solve(data)
+    assert len(calls) == 5 and max(calls) <= min(120, budget/1000) and calls[1] <= 15
+    assert output.status == "FEASIBLE" and not output.proven_optimal
+    assert [s.solver_status for s in output.stages] == ["OPTIMAL"] + ["FEASIBLE"]*4
+    assert all(s.optimum is not None for s in output.stages)
+    assert output.placements and output.allocations and output.totals is not None
+    report, history = check_and_prepare(SolveInput.model_validate(data), output, check)
+    assert report.passed and len(history.children) == len(data["pupils"])
+    Draft202012Validator(saved("SolveOutput.schema.json")).validate(wire_dict(output))
+    forged = wire_dict(output)
+    forged["stages"][2]["optimum"] += 1
+    assert not check(data, forged)["passed"]
+    with pytest.raises(ValidationError):
+        SolveOutput.model_validate(forged)
+
+
+def test_short_request_remains_a_hard_cap(data, monkeypatch):
+    original = cp.CpSolver.solve
+    calls = []
+
+    def interrupt(self, model):
+        calls.append(self.parameters.max_time_in_seconds)
+        status = original(self, model)
+        return cp.FEASIBLE if len(calls) == 2 else status
+
+    monkeypatch.setattr(cp.CpSolver, "solve", interrupt)
+    data["budgetMs"] = 5000
+    output = solve(data)
+    assert len(calls) == 5 and max(calls) <= 5
+    assert output.status == "FEASIBLE" and output.placements
 
 
 def test_infeasible_returns_only_school_entity_ids(data, monkeypatch):

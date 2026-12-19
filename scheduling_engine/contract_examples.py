@@ -19,6 +19,8 @@ def schema(model):
     document["$schema"] = "https://json-schema.org/draft/2020-12/schema"
     if model is SolveInput:
         document["properties"]["blocks"].update(minItems=10, maxItems=10)
+        document["if"] = {"properties": {"policy": {"$ref": "#/$defs/BackendPolicy"}}}
+        document["then"] = {"properties": {"budgetMs": {"maximum": 120000}}}
         defs = document["$defs"]
         defs["DailyCount"]["properties"]["outcomes"].update(minProperties=4, maxProperties=4)
         defs["HistoryDay"]["properties"]["children"]["additionalProperties"] = False
@@ -26,10 +28,10 @@ def schema(model):
     if model is SolveOutput:
         document["$defs"]["Allocation"]["properties"]["childIds"].update(minItems=1, uniqueItems=True)
         document["properties"]["stages"]["maxItems"] = 5
-        document["if"] = {"properties": {"status": {"const": "OPTIMAL"}}}
+        document["if"] = {"properties": {"status": {"enum": ["OPTIMAL", "FEASIBLE"]}}}
         document["then"] = {"properties": {
             "stages": {"minItems": 5, "items": {"properties": {
-                "solverStatus": {"const": "OPTIMAL"}, "optimum": {"type": "integer"}}}},
+                "solverStatus": {"enum": ["OPTIMAL", "FEASIBLE"]}, "optimum": {"type": "integer"}}}},
             "totals": {"type": "object"}, "failure": {"type": "null"}}}
         document["else"] = {"properties": {
             "placements": {"maxItems": 0}, "allocations": {"maxItems": 0},

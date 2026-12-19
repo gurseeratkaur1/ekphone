@@ -1,0 +1,92 @@
+{
+  "case": "busy",
+  "solver": "backend",
+  "backendCommit": "b87bc266473b7b257b9c184f58dccad1a4e09dfa",
+  "workers": 6,
+  "python": "3.13.4",
+  "ortools": "9.15.6755",
+  "inputDigest": "feff66cf6b757bf31db74ba99a46240fc1bdc1480facff2a725bc9423717f622",
+  "budgetMs": 60000,
+  "elapsedMs": 60529.54,
+  "status": "OPTIMAL",
+  "failure": null,
+  "totals": {
+    "required": 3000,
+    "accessible": 2310,
+    "maxAccessible": 2310,
+    "minAccessible": 2280,
+    "blocked": 618,
+    "clashLosses": 72,
+    "cancelledLessons": 0,
+    "movedLessons": 2,
+    "fairnessPenalty": 220242,
+    "subjectPenalty": 690
+  },
+  "stages": [
+    {
+      "name": "ACCESS",
+      "solverStatus": "FEASIBLE",
+      "optimum": 2310,
+      "elapsedMs": 23840,
+      "candidate": 2310,
+      "bound": 2713,
+      "gapPercent": 17.4459,
+      "dependsOnUnprovenStage": false
+    },
+    {
+      "name": "FAIRNESS",
+      "solverStatus": "FEASIBLE",
+      "optimum": 220242,
+      "elapsedMs": 17537,
+      "candidate": 220242,
+      "bound": 94792,
+      "gapPercent": 56.9601,
+      "dependsOnUnprovenStage": true
+    },
+    {
+      "name": "SUBJECT",
+      "solverStatus": "FEASIBLE",
+      "optimum": 690,
+      "elapsedMs": 6099,
+      "candidate": 690,
+      "bound": 0,
+      "gapPercent": 100.0,
+      "dependsOnUnprovenStage": true
+    },
+    {
+      "name": "RECOVER",
+      "solverStatus": "FEASIBLE",
+      "optimum": 2310,
+      "elapsedMs": 5725,
+      "candidate": 2310,
+      "bound": 2720,
+      "gapPercent": 17.7489,
+      "dependsOnUnprovenStage": true
+    },
+    {
+      "name": "MOVES",
+      "solverStatus": "FEASIBLE",
+      "optimum": 2,
+      "elapsedMs": 4892,
+      "candidate": 2,
+      "bound": 0,
+      "gapPercent": 100.0,
+      "dependsOnUnprovenStage": true
+    }
+  ],
+  "allFiveProven": false,
+  "checks": {
+    "ours": {
+      "passed": true,
+      "elapsedMs": 51.83,
+      "rules": [],
+      "totalsMatch": true
+    },
+    "backend": {
+      "passed": true,
+      "elapsedMs": 36.45,
+      "rules": [],
+      "totalsMatch": true
+    }
+  }
+}

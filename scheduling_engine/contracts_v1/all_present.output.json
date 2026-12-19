@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "runId": "ab46fa17-d3cc-4ffa-9602-a00000000001",
-  "inputDigest": "b44092da01c3ead6aa9b2aef5e0aa4a7b0deab4546e3d057e6eaa6aaa0bb89df",
+  "inputDigest": "2cc6779a8c14320296bb4f1075d4da794a6fa0814dbb2fd2abac278e55ccd2ca",
   "scoringRevision": "squared_v1",
   "status": "OPTIMAL",
   "stages": [
@@ -9,41 +9,41 @@
       "name": "ACCESS",
       "solverStatus": "OPTIMAL",
       "optimum": 22,
-      "elapsedMs": 57
+      "elapsedMs": 23
     },
     {
       "name": "FAIRNESS",
       "solverStatus": "OPTIMAL",
       "optimum": 2400,
-      "elapsedMs": 74
+      "elapsedMs": 57
     },
     {
       "name": "SUBJECT",
       "solverStatus": "OPTIMAL",
       "optimum": 2,
-      "elapsedMs": 49
+      "elapsedMs": 42
     },
     {
       "name": "RECOVER",
       "solverStatus": "OPTIMAL",
       "optimum": 22,
-      "elapsedMs": 56
+      "elapsedMs": 27
     },
     {
       "name": "MOVES",
       "solverStatus": "OPTIMAL",
       "optimum": 6,
-      "elapsedMs": 40
+      "elapsedMs": 33
     }
   ],
   "placements": [
     {
       "lessonId": "1A_eng",
-      "slotId": "S10"
+      "slotId": "S08"
     },
     {
       "lessonId": "1A_evs",
-      "slotId": "S08"
+      "slotId": "S09"
     },
     {
       "lessonId": "1A_hindi",
@@ -51,15 +51,15 @@
     },
     {
       "lessonId": "1A_math",
-      "slotId": "S03"
+      "slotId": "S05"
     },
     {
       "lessonId": "3B_eng",
-      "slotId": "S09"
+      "slotId": "S06"
     },
     {
       "lessonId": "3B_evs",
-      "slotId": "S05"
+      "slotId": "S10"
     },
     {
       "lessonId": "3B_hindi",
@@ -67,11 +67,11 @@
     },
     {
       "lessonId": "3B_math",
-      "slotId": "S04"
+      "slotId": "S07"
     },
     {
       "lessonId": "5C_eng",
-      "slotId": "S07"
+      "slotId": "S03"
     },
     {
       "lessonId": "5C_evs",
@@ -79,7 +79,7 @@
     },
     {
       "lessonId": "5C_hindi",
-      "slotId": "S06"
+      "slotId": "S04"
     },
     {
       "lessonId": "5C_math",
@@ -88,11 +88,11 @@
   ],
   "allocations": [
     {
-      "lessonId": "5C_math",
+      "lessonId": "3B_hindi",
       "slotId": "S01",
       "householdId": "H1",
       "childIds": [
-        "kabir"
+        "ananya"
       ]
     },
     {
@@ -104,48 +104,24 @@
       ]
     },
     {
-      "lessonId": "1A_math",
+      "lessonId": "5C_eng",
       "slotId": "S03",
       "householdId": "H1",
       "childIds": [
-        "meera"
-      ]
-    },
-    {
-      "lessonId": "3B_math",
-      "slotId": "S04",
-      "householdId": "H1",
-      "childIds": [
-        "ananya"
-      ]
-    },
-    {
-      "lessonId": "3B_evs",
-      "slotId": "S05",
-      "householdId": "H1",
-      "childIds": [
-        "ananya"
+        "kabir"
       ]
     },
     {
       "lessonId": "5C_hindi",
-      "slotId": "S06",
+      "slotId": "S04",
       "householdId": "H1",
       "childIds": [
         "kabir"
       ]
     },
     {
-      "lessonId": "5C_eng",
-      "slotId": "S07",
-      "householdId": "H1",
-      "childIds": [
-        "kabir"
-      ]
-    },
-    {
-      "lessonId": "1A_evs",
-      "slotId": "S08",
+      "lessonId": "1A_math",
+      "slotId": "S05",
       "householdId": "H1",
       "childIds": [
         "meera"
@@ -153,7 +129,15 @@
     },
     {
       "lessonId": "3B_eng",
-      "slotId": "S09",
+      "slotId": "S06",
+      "householdId": "H1",
+      "childIds": [
+        "ananya"
+      ]
+    },
+    {
+      "lessonId": "3B_math",
+      "slotId": "S07",
       "householdId": "H1",
       "childIds": [
         "ananya"
@@ -161,10 +145,26 @@
     },
     {
       "lessonId": "1A_eng",
-      "slotId": "S10",
+      "slotId": "S08",
       "householdId": "H1",
       "childIds": [
         "meera"
+      ]
+    },
+    {
+      "lessonId": "1A_evs",
+      "slotId": "S09",
+      "householdId": "H1",
+      "childIds": [
+        "meera"
+      ]
+    },
+    {
+      "lessonId": "3B_evs",
+      "slotId": "S10",
+      "householdId": "H1",
+      "childIds": [
+        "ananya"
       ]
     },
     {
@@ -177,8 +177,17 @@
       ]
     },
     {
+      "lessonId": "3B_eng",
+      "slotId": "S06",
+      "householdId": "H2",
+      "childIds": [
+        "arjun",
+        "isha"
+      ]
+    },
+    {
       "lessonId": "3B_math",
-      "slotId": "S04",
+      "slotId": "S07",
       "householdId": "H2",
       "childIds": [
         "arjun",
@@ -187,16 +196,7 @@
     },
     {
       "lessonId": "3B_evs",
-      "slotId": "S05",
-      "householdId": "H2",
-      "childIds": [
-        "arjun",
-        "isha"
-      ]
-    },
-    {
-      "lessonId": "3B_eng",
-      "slotId": "S09",
+      "slotId": "S10",
       "householdId": "H2",
       "childIds": [
         "arjun",
@@ -220,16 +220,16 @@
       ]
     },
     {
-      "lessonId": "5C_hindi",
-      "slotId": "S06",
+      "lessonId": "5C_eng",
+      "slotId": "S03",
       "householdId": "H3",
       "childIds": [
         "riya"
       ]
     },
     {
-      "lessonId": "5C_eng",
-      "slotId": "S07",
+      "lessonId": "5C_hindi",
+      "slotId": "S04",
       "householdId": "H3",
       "childIds": [
         "riya"
@@ -252,7 +252,7 @@
     {
       "childId": "ananya",
       "lessonId": "3B_hindi",
-      "outcome": "CLASH",
+      "outcome": "OFFERED",
       "reasonCode": "TIE"
     },
     {
@@ -319,7 +319,7 @@
       "childId": "kabir",
       "lessonId": "5C_evs",
       "outcome": "CLASH",
-      "reasonCode": "PRIOR_CLASH"
+      "reasonCode": "SUBJECT_HISTORY"
     },
     {
       "childId": "kabir",
@@ -330,7 +330,7 @@
     {
       "childId": "kabir",
       "lessonId": "5C_math",
-      "outcome": "OFFERED",
+      "outcome": "CLASH",
       "reasonCode": "TIE"
     },
     {
@@ -349,7 +349,7 @@
       "childId": "meera",
       "lessonId": "1A_hindi",
       "outcome": "OFFERED",
-      "reasonCode": "PRIOR_CLASH"
+      "reasonCode": "SUBJECT_HISTORY"
     },
     {
       "childId": "meera",

@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "checkerRevision": "independent_v1",
+  "resultDigest": "a3d1ed5cfb1e1465ddce1a7dcb9282763a3ef2ec6d175b5c4d556058e2bc0b1d",
+  "recounted": {
+    "required": 3000,
+    "accessible": 2914,
+    "maxAccessible": 2914,
+    "minAccessible": 2884,
+    "blocked": 0,
+    "clashLosses": 86,
+    "cancelledLessons": 0,
+    "movedLessons": 50,
+    "fairnessPenalty": 14319,
+    "subjectPenalty": 86
+  },
+  "violations": [],
+  "checkedAt": "2026-12-19T16:49:24.121Z"
+}

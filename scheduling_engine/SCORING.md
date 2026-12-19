@@ -1,6 +1,6 @@
 # Specialist school scoring · squared_v1
 
-This is T2's proposed scoring revision for the December 18 design. The local [policy](fixtures/specialist_policy.json) uses one worker, seed 1, two consecutive lessons maximum, a 360-minute teacher span and zero allowed access loss. There is no fixed access target. The time budget for the five optimization stages together is at most 15 seconds.
+This is T2's proposed scoring revision for the December 18 design. The local [policy](fixtures/specialist_policy.json) uses one worker, seed 1, two consecutive lessons maximum, an inclusive 480-minute teacher span and zero allowed access loss. There is no fixed access target. All five stages share one nonnegative budget in milliseconds. Choose 1 to 6 CP-SAT workers. The large school uses 100 basis points of access tolerance.
 
 ## What to count
 
@@ -23,7 +23,9 @@ Calculate each child's prior required, suggested and available counts separately
 4. **RECOVER.** Maximize access subject to both exact scores and the floor. Lock this access count.
 5. **MOVES.** Minimize active lessons whose slot differs from the reference slot. Count a lesson once regardless of enrollment. Never count cancelled lessons.
 
-Require CP-SAT OPTIMAL at every stage. A deadline, incomplete solve or invalid input yields no usable timetable. Timing fields can differ between equivalent runs.
+Each stage is either **OPTIMAL** (proven best) or **FEASIBLE** (a valid answer found in time, but not proven best). Once one stage is only FEASIBLE, every later stage is also marked FEASIBLE, because it was solved with that earlier value locked in. A FEASIBLE timetable can still be checked and published. If the solver finds no complete timetable in time, or the input is invalid, it returns no timetable. Timing fields can differ between runs.
+
+If ACCESS itself is not proven, the solver keeps the best access it found and does not trade any of it away for fairness.
 
 ## Integer formulas for the checker
 

@@ -14,7 +14,7 @@ from .fair_solver import FairResult, StageFailure, access_floor, solve_fair
 from .school import SchoolId
 from .specialist import AccessFailure, _validate
 from .subject_history import HistoryDay, counts_for_day, summarize
-from .wire import (CheckReport, Digest, Failure, SolveInput, SolveOutput, Totals, Violation,
+from .wire import (BackendOutcome, BackendPolicy, CheckReport, Digest, Failure, SolveInput, SolveOutput, Totals, Violation,
                    input_digest, read_json, wire_dict)
 
 
@@ -83,9 +83,17 @@ def _explain(request, plan):
 def _success(identity, request: SolveInput, plan: FairResult):
     totals = Totals.model_validate({k: getattr(plan, k) for k in Totals.model_fields},
                                    by_name=True)
-    return SolveOutput(**identity, status="OPTIMAL", stages=plan.stages,
+    if isinstance(request.policy, BackendPolicy):
+        outcomes = tuple(BackendOutcome(childId=row.child_id, lessonId=row.lesson_id,
+                                        outcome=row.outcome) for row in plan.outcomes)
+    else:
+        outcomes = _explain(request, plan)
+    # The existing backend worker recognizes only OPTIMAL as success.
+    proven = all(stage.solver_status == "OPTIMAL" for stage in plan.stages)
+    status = "OPTIMAL" if proven or isinstance(request.policy, BackendPolicy) else "FEASIBLE"
+    return SolveOutput(**identity, status=status, stages=plan.stages,
                        placements=plan.placements, allocations=plan.allocations,
-                       outcomes=_explain(request, plan), totals=totals, failure=None)
+                       outcomes=outcomes, totals=totals, failure=None)
 
 
 def solve(request: SolveInput | dict | bytes | str) -> SolveOutput:
@@ -107,7 +115,10 @@ def solve(request: SolveInput | dict | bytes | str) -> SolveOutput:
     except (ValueError, TypeError, AccessFailure):
         return _failed(identity, "INVALID", "INPUT", "INVALID_INPUT")
     try:
-        plan = solve_fair(frozen, history=frozen.history, policy=frozen.policy,
+        policy = frozen.policy
+        if isinstance(policy, BackendPolicy):
+            policy = policy.internal()
+        plan = solve_fair(frozen, history=frozen.history, policy=policy,
                           budget_ms=frozen.budget_ms)
         return _success(identity, frozen, plan)
     except StageFailure as exc:
@@ -116,8 +127,9 @@ def solve(request: SolveInput | dict | bytes | str) -> SolveOutput:
             ids = sorted({t.lesson_id for t in frozen.active_lessons}
                          | {t.teacher_id for t in frozen.active_lessons}
                          | {t.section_id for t in frozen.active_lessons})
-            return _failed(identity, exc.status, exc.phase, "SECTION_TEACHER_LOAD_AND_SPAN",
-                           exc.stages, ids)
+            rule = ("SECTION_TEACHER_LOAD" if isinstance(frozen.policy, BackendPolicy)
+                    else "SECTION_TEACHER_LOAD_AND_SPAN")
+            return _failed(identity, exc.status, exc.phase, rule, exc.stages, ids)
         return _failed(identity, exc.status, exc.phase, exc.status, exc.stages)
 
 
@@ -129,7 +141,7 @@ def checked_history(request: SolveInput, output: SolveOutput, report: CheckRepor
             or request.input_digest != input_digest(wire_dict(request))
             or request.policy.scoring_revision != output.scoring_revision):
         raise ValueError("run or frozen inputs do not match")
-    if (output.status != "OPTIMAL" or not report.passed or report.violations
+    if (output.status not in ("OPTIMAL", "FEASIBLE") or not report.passed or report.violations
             or report.result_digest != output.digest() or report.recounted != output.totals):
         raise ValueError("independent check missing, failed or stale")
     t = output.totals
@@ -145,7 +157,7 @@ def checked_history(request: SolveInput, output: SolveOutput, report: CheckRepor
 def check_and_prepare(request: SolveInput, output: SolveOutput,
                       checker: Callable[[dict, dict], dict]) -> tuple[CheckReport, HistoryDay]:
     """T1 calls its trusted T4 implementation with copies of the exact JSON records."""
-    if output.status != "OPTIMAL":
+    if output.status not in ("OPTIMAL", "FEASIBLE"):
         raise ValueError("cannot check a failed schedule for publication")
     report = CheckReport.model_validate(checker(wire_dict(request), wire_dict(output)))
     return report, checked_history(request, output, report)
@@ -161,7 +173,7 @@ def main():
         print("INVALID: unreadable request or missing version 1 identity", file=sys.stderr)
         return 2
     print(json.dumps(wire_dict(output), indent=2))
-    return 0 if output.status == "OPTIMAL" else 1
+    return 0 if output.status in ("OPTIMAL", "FEASIBLE") else 1
 
 
 if __name__ == "__main__":

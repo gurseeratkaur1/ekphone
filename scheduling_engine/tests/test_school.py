@@ -97,7 +97,6 @@ def test_subject_order_is_free(data):
     ("lessons", 0, "joinRef", "ref_1A_evs", "join reference"),
     ("lessons", 0, "joinUrl", "https://school.invalid", "extra_forbidden"),
     ("lessons", 0, "originalSlot", "S02", "section overlap"),
-    ("lessons", 4, "originalSlot", "S09", "six-hour span"),
     ("blocks", 4, "reservedEndMinute", 780, "lunch"),
     ("blocks", 5, "startMinute", 765, "lunch"),
     ("blocks", 0, "liveEndMinute", 585, "chronological blocks"),

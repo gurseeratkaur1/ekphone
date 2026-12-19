@@ -1,5 +1,52 @@
 {
   "$defs": {
+    "BackendPolicy": {
+      "additionalProperties": false,
+      "description": "The six fields serialized by backend/adapter.py at b87bc266.",
+      "properties": {
+        "policyId": {
+          "const": "specialist",
+          "title": "Policyid",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "accessLossBps": {
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Accesslossbps",
+          "type": "integer"
+        },
+        "scoringRevision": {
+          "const": "squared_v1",
+          "title": "Scoringrevision",
+          "type": "string"
+        },
+        "seed": {
+          "const": 1,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "maxConsecutive": {
+          "const": 2,
+          "title": "Maxconsecutive",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "policyId",
+        "version",
+        "accessLossBps",
+        "scoringRevision",
+        "seed",
+        "maxConsecutive"
+      ],
+      "title": "BackendPolicy",
+      "type": "object"
+    },
     "Block": {
       "additionalProperties": false,
       "properties": {
@@ -236,7 +283,8 @@
           "type": "integer"
         },
         "workers": {
-          "const": 1,
+          "maximum": 6,
+          "minimum": 1,
           "title": "Workers",
           "type": "integer"
         },
@@ -246,7 +294,7 @@
           "type": "integer"
         },
         "maxSpanMinutes": {
-          "const": 360,
+          "const": 480,
           "title": "Maxspanminutes",
           "type": "integer"
         }
@@ -452,10 +500,17 @@
       "type": "array"
     },
     "policy": {
-      "$ref": "#/$defs/Policy"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Policy"
+        },
+        {
+          "$ref": "#/$defs/BackendPolicy"
+        }
+      ],
+      "title": "Policy"
     },
     "budgetMs": {
-      "maximum": 15000,
       "minimum": 0,
       "title": "Budgetms",
       "type": "integer"
@@ -479,5 +534,19 @@
   ],
   "title": "SolveInput",
   "type": "object",
-  "$schema": "https://json-schema.org/draft/2020-12/schema"
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "if": {
+    "properties": {
+      "policy": {
+        "$ref": "#/$defs/BackendPolicy"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "budgetMs": {
+        "maximum": 120000
+      }
+    }
+  }
 }
