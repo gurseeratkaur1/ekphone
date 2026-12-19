@@ -1,0 +1,11 @@
+{
+  "datasetId": "D2",
+  "fixture": "small",
+  "demoInput": "local/demo-input.json",
+  "schoolDates": ["2026-12-18"],
+  "joinHost": "meet.example.invalid",
+  "accounts": [
+    {"username": "demo-coordinator", "role": "COORDINATOR"},
+    {"username": "demo-parent-h1", "role": "PARENT", "householdId": "H1"}
+  ]
+}

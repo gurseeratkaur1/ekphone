@@ -1,0 +1,246 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: EkPhone school scheduling HTTP API and asynchronous worker
+Parameters:
+  ImageUri:
+    Type: String
+    AllowedPattern: '.+@sha256:[a-f0-9]{64}'
+  CallbackUrl:
+    Type: String
+    AllowedPattern: 'https://[^# ]+|http://localhost:[0-9]+/[^# ]*'
+  DomainPrefix:
+    Type: String
+  WorkerMemoryMB:
+    Type: Number
+    Default: 10240
+  DemoOffsetSeconds:
+    Type: String
+    AllowedPattern: '[-+]?[0-9]+'
+    Default: '0'
+
+Resources:
+  School:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+
+  Pool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+  Domain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Ref DomainPrefix
+      UserPoolId: !Ref Pool
+  Scopes:
+    Type: AWS::Cognito::UserPoolResourceServer
+    Properties:
+      Identifier: ekphone
+      Name: EkPhone
+      UserPoolId: !Ref Pool
+      Scopes:
+        - ScopeName: access
+          ScopeDescription: Access assigned school role
+  Client:
+    Type: AWS::Cognito::UserPoolClient
+    DependsOn: Scopes
+    Properties:
+      UserPoolId: !Ref Pool
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, ekphone/access]
+      CallbackURLs: [!Ref CallbackUrl]
+      SupportedIdentityProviders: [COGNITO]
+
+  WorkerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+      Policies:
+        - PolicyName: LoadAndPublish
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Resource: !GetAtt School.Arn
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:Query
+                  - dynamodb:UpdateItem
+                  - dynamodb:BatchWriteItem
+  Worker:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt WorkerRole.Arn
+      PackageType: Image
+      Architectures: [x86_64]
+      Code: {ImageUri: !Ref ImageUri}
+      ImageConfig:
+        Command: [backend.worker.runWorker]
+      MemorySize: !Ref WorkerMemoryMB
+      Timeout: 900
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref School
+          DEMO_OFFSET_SECONDS: !Ref DemoOffsetSeconds
+  WorkerEvents:
+    Type: AWS::Lambda::EventInvokeConfig
+    Properties:
+      FunctionName: !Ref Worker
+      Qualifier: '$LATEST'
+      MaximumRetryAttempts: 0
+
+  ApiRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole'
+      Policies:
+        - PolicyName: SchoolApi
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:Query
+                  - dynamodb:ConditionCheckItem
+                  - dynamodb:PutItem
+                  - dynamodb:UpdateItem
+                Resource: !GetAtt School.Arn
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt Worker.Arn
+  Api:
+    Type: AWS::Lambda::Function
+    DependsOn: WorkerEvents
+    Properties:
+      Role: !GetAtt ApiRole.Arn
+      PackageType: Image
+      Architectures: [x86_64]
+      Code: {ImageUri: !Ref ImageUri}
+      ImageConfig:
+        Command: [backend.api.api]
+      Timeout: 29
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref School
+          WORKER_NAME: !Ref Worker
+          DEMO_OFFSET_SECONDS: !Ref DemoOffsetSeconds
+
+  Gateway:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Ref AWS::StackName
+      ProtocolType: HTTP
+  Auth:
+    Type: AWS::ApiGatewayV2::Authorizer
+    Properties:
+      ApiId: !Ref Gateway
+      AuthorizerType: JWT
+      Name: CognitoAccess
+      IdentitySource: ['$request.header.Authorization']
+      JwtConfiguration:
+        Audience: [!Ref Client]
+        Issuer: !Sub 'https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${Pool}'
+  Proxy:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Gateway
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Api.Arn
+      IntegrationMethod: POST
+      PayloadFormatVersion: '2.0'
+      TimeoutInMillis: 30000
+  GatewayPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Api
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Gateway}/*/*/v1/days/*'
+  ReadDay:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Gateway
+      RouteKey: 'GET /v1/days/{date}'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref Auth
+      AuthorizationScopes: [ekphone/access]
+      Target: !Sub 'integrations/${Proxy}'
+  SaveAvailability:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Gateway
+      RouteKey: 'PUT /v1/days/{date}/availability'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref Auth
+      AuthorizationScopes: [ekphone/access]
+      Target: !Sub 'integrations/${Proxy}'
+  SaveAttendance:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Gateway
+      RouteKey: 'PUT /v1/days/{date}/attendance'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref Auth
+      AuthorizationScopes: [ekphone/access]
+      Target: !Sub 'integrations/${Proxy}'
+  StartRun:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Gateway
+      RouteKey: 'POST /v1/days/{date}/runs'
+      AuthorizationType: JWT
+      AuthorizerId: !Ref Auth
+      AuthorizationScopes: [ekphone/access]
+      Target: !Sub 'integrations/${Proxy}'
+  DefaultStage:
+    Type: AWS::ApiGatewayV2::Stage
+    DependsOn: [ReadDay, SaveAvailability, SaveAttendance, StartRun, GatewayPermission]
+    Properties:
+      ApiId: !Ref Gateway
+      StageName: '$default'
+      AutoDeploy: true
+
+Outputs:
+  ApiUrl:
+    Value: !GetAtt Gateway.ApiEndpoint
+  TableName:
+    Value: !Ref School
+  UserPoolId:
+    Value: !Ref Pool
+  ClientId:
+    Value: !Ref Client
+  SignInDomain:
+    Value: !Sub 'https://${DomainPrefix}.auth.${AWS::Region}.amazoncognito.com'
+  Scope:
+    Value: ekphone/access

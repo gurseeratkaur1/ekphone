@@ -1,0 +1,10 @@
+**
+!requirements.txt
+!backend/
+!backend/**
+!integrations/
+!integrations/**
+**/__pycache__/
+**/*.pyc
+**/.git/
+**/.env*
