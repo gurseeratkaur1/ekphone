@@ -1,4 +1,5 @@
 /* The public example: a five-scene walkthrough of one family's day. */
+.vd-app>*{min-width:0}
 .vd-app{min-height:100vh;display:flex;flex-direction:column;background:#fff;color:var(--ink)}
 .vd-app small{display:inline;margin:0}
 .vd-app svg{width:20px;height:20px}
@@ -37,7 +38,7 @@
 .vd-toggle[aria-pressed=true] .vd-switch{background:var(--blue)}
 .vd-toggle[aria-pressed=true] .vd-switch:after{transform:translate(16px)}
 .vd-board{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:#fff}
-.vd-grid{position:relative;display:grid;grid-template-columns:146px repeat(10,minmax(75px,1fr));min-width:990px;padding-bottom:6px}
+.vd-grid{--name:146px;position:relative;display:grid;grid-template-columns:var(--name) repeat(10,minmax(75px,1fr));min-width:990px;padding-bottom:6px}
 .vd-grid>.vd-rowname:first-child,.vd-time{height:66px;background:#f8f9fb;border-bottom:1px solid #e5e9f0}
 .vd-grid>.vd-rowname:first-child{color:var(--muted);font-size:.85rem}
 .vd-time{position:relative;display:flex;align-items:center;justify-content:center;border-left:1px solid #e5e9f0;font-weight:600;font-size:.92rem;font-variant-numeric:tabular-nums}
@@ -102,6 +103,40 @@
 .vd-history-wrap{flex-direction:column}
 .vd-score{min-width:210px}
 .vd-replay{display:none}}
+
+/* Phones: stack the story above the score, keep the timetable scrolling under a pinned name column. */
+@media(max-width:700px){.vd-header{min-height:56px}
+.vd-scenes-wrap,.vd-main{padding-left:16px;padding-right:16px}
+.vd-title{flex-direction:column;align-items:stretch;gap:.9rem}
+.vd-title h1{font-size:1.75rem}
+.vd-title p:not(.vd-eyebrow){font-size:.98rem}
+.vd-score{min-width:0;padding:.8rem 1rem}
+.vd-score strong{font-size:2.6rem}
+.vd-tools{flex-wrap:wrap;gap:.6rem}
+.vd-toggle{width:100%;justify-content:space-between}
+.vd-grid{--name:82px;grid-template-columns:var(--name) repeat(10,88px);min-width:962px}
+.vd-rowname{position:sticky;left:0;z-index:4;background:#fff;padding-left:.6rem;gap:.4rem;font-size:.88rem;box-shadow:1px 0 #e5e9f0}
+.vd-grid>.vd-rowname:first-child{background:#f8f9fb}
+.vd-rowname>.kid{display:none}
+.vd-lesson{padding:5px 6px}
+.vd-lesson b{font-size:.9rem}
+.vd-lesson span{font-size:.76rem}
+.vd-lesson small{font-size:.7rem;padding:1px 4px}
+.vd-caption{font-size:.92rem;padding:.8rem .9rem}
+.vd-caption>span{margin-left:0}
+.vd-constraints{grid-template-columns:1fr;gap:.5rem}
+.vd-constraints>div{padding:.7rem .9rem}
+.vd-history{overflow-x:auto;padding:.7rem .8rem .3rem}
+.vd-history table{min-width:440px}
+.vd-history-footer{flex-direction:column;align-items:stretch}
+.vd-footer{padding:.7rem 16px .9rem}
+.vd-footer>div{width:100%;gap:.4rem}
+.vd-footer button{padding:0 .75rem}
+.vd-footer .primary{flex:1;justify-content:center;white-space:nowrap}
+.vd-intro-lockup h2{font-size:3.4rem}
+.vd-intro-lockup p{font-size:1.15rem}}
+
+@media(max-width:400px){.vd-footer .quiet{font-size:0;gap:0}}
 
 @media(prefers-reduced-motion:reduce){.vd-app *{transition:none!important}}
 .vd-intro{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:#fff;pointer-events:none;animation:vd-intro-out .8s 4.8s both}

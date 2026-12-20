@@ -132,7 +132,8 @@ export default function Demo() {
     </header>
     {!clean && <nav className="vd-scenes-wrap" aria-label="Story scenes">
       <div className="tabs vd-scenes">{tabs.map((name, i) =>
-        <button key={name} onClick={() => go(i)} aria-current={scene === i ? "step" : undefined}>{name}</button>)}</div>
+        <button key={name} onClick={() => go(i)} aria-current={scene === i ? "step" : undefined}
+          ref={el => { if (el && scene === i) el.scrollIntoView({ block: "nearest", inline: "nearest" }); }}>{name}</button>)}</div>
     </nav>}
     <main className="vd-main">
       <div className="vd-title">
@@ -180,7 +181,7 @@ export default function Demo() {
             const classes = ["vd-lesson", !original && missed && "vd-missed", (moved || turn) && "vd-marked",
               scene === 2 && !turn && "vd-dim", selected === l.lessonId && "vd-selected"].filter(Boolean).join(" ");
             return <button key={l.lessonId} data-subject={l.subject} className={classes}
-              style={{ left: `calc(146px + (100% - 146px) * ${col}/10 + 5px)`, top: 76 + row * 99, width: "calc((100% - 146px)/10 - 10px)" }}
+              style={{ left: `calc(var(--name) + (100% - var(--name)) * ${col}/10 + 5px)`, top: 76 + row * 99, width: "calc((100% - var(--name))/10 - 10px)" }}
               onClick={() => setSelected(selected === l.lessonId ? null : l.lessonId)}
               aria-label={`${kids[row].displayName} ${label(l.subject)} at ${SLOTS[col][1]}`}>
               <b>{label(l.subject)}</b>
