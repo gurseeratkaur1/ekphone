@@ -78,7 +78,7 @@ Generate the fixture once, validate its relationships and baseline timetable, th
 | `Child` | `childId: ID; displayName: Text; householdId: ID; sectionId: ID; joinedOn: Date` | Siblings = same householdId; classmates = same sectionId. Active if joinedOn ≤ date. |
 | `Teacher` | `teacherId: ID; displayName: Text; subject: Subject` | One subject; assigned sections derived from Lesson. |
 | `Lesson` | `lessonId: ID; sectionId: ID; teacherId: ID; subject: Subject; originalSlot: Slot; joinUrl: Text` | Unique section/subject; teacher subject matches; stable lessonId after moving. joinUrl is HTTPS on a permitted host, returned only after the role check and **never copied into solver input**. |
-| `Block` | `slotId: Slot; startMinute: Int; endMinute: Int` | Minutes since local midnight. endMinute is the end of the full 45-minute block (30 live + 15 rest). Live end = startMinute + 30. S01–S10 only. |
+| `Block` | `slotId: Slot; startMinute: Int; endMinute: Int` | Minutes since local midnight. endMinute is the end of the full 45-minute class. S01–S10 only. |
 | `Policy` | `maxConsecutive: Int; accessLossBps: Int` | maxConsecutive = 2: a teacher may teach at most 2 blocks in a row. accessLossBps = 100: the fairness stages may give up at most this share of today's required child-lessons, in basis points (100 = 1%), below the maximum access. Both are passed to the solver in every request, so solver and checker use the same values. |
 
 The subject values are `ENGLISH`, `HINDI`, `MATHS` and `ENVIRONMENTAL_STUDIES`. Validate roster IDs, teacher subjects and exactly one lesson per section and subject. Store `Block` and `Policy` inside `Dataset`.
@@ -102,7 +102,7 @@ For any date, select children with `joinedOn ≤ date`. The set of distinct `hou
 
 ### School day
 
-| Slot | Start (startMinute) | Live class ends (derived) | Block end (endMinute) |
+| Slot | Start (startMinute) | Solver liveEndMinute (v1) | Class end (endMinute) |
 | --- | --- | --- | --- |
 | S01 | 09:00 (540) | 09:30 | 09:45 (585) |
 | S02 | 09:45 (585) | 10:15 | 10:30 (630) |
@@ -115,7 +115,7 @@ For any date, select children with `joinedOn ≤ date`. The set of distinct `hou
 | S09 | 15:30 (930) | 16:00 | 16:15 (975) |
 | S10 | 16:15 (975) | 16:45 | 17:00 (1020) |
 
-The school day runs from 09:00 to 17:00 IST. Each teacher, section and phone reserves all 45 minutes of a block, including 30 minutes live and 15 minutes for rest or handover. Lunch runs from 12:45 to 13:15 between S05 and S06. It has no slot ID.
+The school day runs from 09:00 to 17:00 IST. Each teacher, section and phone reserves all 45 minutes of a class. The timetable, availability form and live indicator use the full block. The v1 solver and checker require a separate 30-minute liveEndMinute field for input validation. This field does not determine class duration or availability. Lunch runs from 12:45 to 13:15 between S05 and S06. It has no slot ID.
 
 A teacher may teach at most two consecutive blocks. Lunch or any free block resets the count. The school model allows S01 and S10 on the same teacher’s timetable.
 

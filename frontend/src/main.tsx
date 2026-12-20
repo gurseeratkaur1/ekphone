@@ -1,156 +1,203 @@
-import { StrictMode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "@fontsource/atkinson-hyperlegible-next/400.css";
-import "@fontsource/atkinson-hyperlegible-next/700.css";
 import "./index.css";
-import { ApiError, finishSignIn, getDay, signIn, switchAccount, token, type DayResponse } from "./api";
-import { Banner, Button, Logo } from "./components/ui";
-import { CoordinatorView, ParentView, TeacherView } from "./views";
+import { CalendarOff, LoaderCircle, LogOut, RefreshCw } from "lucide-react";
+import { accountName, ApiError, finishSignIn, getDay, signOut, token, type DayResponse } from "./api";
+import { at, formatDay, isoDay, liveSlot, Logo, now } from "./components/ui";
+import { Dates } from "./components/Dates";
+import { ParentView, TeacherView } from "./views";
+import { CoordinatorView } from "./coordinator";
+import { Welcome } from "./welcome";
 
-const offset = Number(import.meta.env.VITE_DEMO_OFFSET_SECONDS || 0) * 1000;
-const now = () => Date.now() + offset;
-const todayIST = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(now());
+const roles = { PARENT: "Parent", TEACHER: "Teacher", COORDINATOR: "Coordinator" };
+const titles = { PARENT: "Family schedule", TEACHER: "My classes", COORDINATOR: "School schedule" };
+
+function RunProgress({ started }: { started: string }) {
+  const [time, setTime] = useState(now);
+  useEffect(() => {
+    const timer = setInterval(() => setTime(now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const seconds = Math.max(0, Math.floor((time - Date.parse(started)) / 1000));
+  return <section className="progress">
+    <h2 className="row"><LoaderCircle className="spin" />Creating schedule <span className="time ml-auto">{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}</span></h2>
+    <p role="status" className="mt-2">Responses are locked. Your schedule will update automatically.</p>
+  </section>;
+}
 
 function App() {
-  const [date, setDate] = useState(todayIST);
-  const [day, setDay] = useState<DayResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [date, setDate] = useState(() => sessionStorage.getItem("ekphone.date") || isoDay(now()));
+  const [dates, setDates] = useState<string[]>();
+  const [result, setDay] = useState<DayResponse | null>(null);
+  const day = result?.date === date ? result : null;
+  const role = result?.role;
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [missing, setMissing] = useState(false);
+  const [name] = useState(accountName);
+  const [draft, setDraft] = useState<string[] | null>(null);
   const [tick, setTick] = useState(0);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  function refresh(message: string | null = null) {
-    setLoading(true);
-    setError(message);
-    setTick((t) => t + 1);
-  }
+  const [time, setTime] = useState(now);
+  const refresh = () => setTick(t => t + 1);
+  const disabled = saving || loading;
+  const dirty = !!draft && day?.role === "PARENT" && day.data.phone.editable;
 
   useEffect(() => {
-    let live = true;
-    getDay(date).then(
-      (result) => {
-        if (live) setDay(result);
-      },
-      (e) => {
-        if (!live) return;
-        setDay(null);
-        setError(e instanceof ApiError && e.code === "NOT_FOUND" ? "No school day on this date." : e.message);
-      },
-    ).finally(() => {
-      if (live) {
-        setLoading(false);
-        setSaving(false);
+    const update = () => setTime(now());
+    const timer = setTimeout(update, 60000 - time % 60000);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, [time]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    getDay(date, !dates, controller.signal).then(result => {
+      if (controller.signal.aborted) return;
+      if (result.schoolDates) setDates(result.schoolDates);
+      setDay(result);
+      setError("");
+      setMissing(false);
+      if (draft && result.role === "PARENT") {
+        const phone = result.data.phone;
+        if (phone.blockedSlots.join() === draft.join()) setDraft(null);
+        else if (!phone.editable) {
+          setDraft(null);
+          setNotice("The school locked this date before your changes were saved.");
+        }
       }
-    });
-    return () => { live = false; };
+    }).catch(e => {
+      if (controller.signal.aborted) return;
+      if (e instanceof ApiError && e.code === "NOT_FOUND") {
+        if (e.schoolDates) setDates(e.schoolDates);
+        setMissing(true);
+        setError("");
+        setDay(null);
+      } else {
+        setError(e instanceof ApiError ? e.message : "Connection interrupted. Refresh to get the latest plan.");
+      }
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, [date, tick]);
 
-  // Re-read the server's saved values and run status before allowing another submission.
-  async function submit(action: () => Promise<unknown>) {
-    setSaving(true);
-    setError(null);
-    try {
-      await action();
-      refresh();
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        setSaving(false);
-        return;
-      }
-      refresh(e instanceof ApiError ? e.message : "Connection interrupted. Check the latest status before retrying.");
-    }
-  }
-
-  const start = Date.parse(date + "T08:00:00+05:30");
-  const current = now();
-  const canStart = day?.phase === "OPEN" || day?.phase === "FALLBACK";
+  useEffect(() => {
+    if (!day || disabled || day.phase === "PUBLISHED") return;
+    const running = day.phase === "GENERATING";
+    const pending = day.phase === "OPEN";
+    const start = at(date, "08:00");
+    const current = now();
+    const opens = start - (day.role === "PARENT" ? 14 : 8) * 3600000;
+    const next = [opens, start, start + 3600000].find(t => t > current);
+    // While families wait after the cutoff, check for publication once a minute.
+    const wait = current >= start && day.role !== "COORDINATOR" ? 60000 : Infinity;
+    const delay = running ? 3000 : pending && next ? Math.min(next - current + 150, wait) : Infinity;
+    const onFocus = () => { if (!document.hidden) refresh(); };
+    const timer = delay < 2147483647 ? setTimeout(onFocus, delay) : undefined;
+    document.addEventListener("visibilitychange", onFocus);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onFocus);
+    };
+  }, [date, day, disabled]);
 
   useEffect(() => {
-    if (!day || loading || saving) return;
-    if (day.phase === "GENERATING") {
-      const timer = setTimeout(refresh, 3000);
-      return () => clearTimeout(timer);
-    }
-    if (day.phase !== "OPEN") return;
-    // Parent window opens at 18:00 the previous day, teacher window at midnight.
-    const opens = start - (day.role === "PARENT" ? 14 : day.role === "TEACHER" ? 8 : 0) * 3_600_000;
-    const next = [opens, start, start + 3_600_000].find((time) => time > current);
-    if (!next || next - current > 2_147_483_647) return;
-    const timer = setTimeout(refresh, next - current);
-    return () => clearTimeout(timer);
-  }, [day, loading, saving, start, current]);
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { if (token()) event.preventDefault(); };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
-  if (!token()) return <Login error="Your session expired. Sign in again." />;
-  const action = { submit, saving, disabled: loading || saving };
+  function change(next: string) {
+    if (next === date || (dirty && !confirm("Discard your unsaved busy times?"))) return;
+    setDraft(null);
+    setNotice("");
+    setError("");
+    setMissing(false);
+    setLoading(true);
+    sessionStorage.setItem("ekphone.date", next);
+    setDate(next);
+  }
+
+  async function submit(write: () => Promise<DayResponse>) {
+    setNotice("");
+    setSaving(true);
+    try {
+      setDay(await write());
+      setDraft(null);
+      setError("");
+    } catch (e) {
+      setNotice(e instanceof ApiError ? e.message : "We couldn’t confirm your change. Check the updated schedule before trying again.");
+      refresh();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!token()) return <Welcome error="Your session ended. Sign in again to see your schedule." />;
+  const actions = { disabled: disabled || !!error, submit, saving, live: liveSlot(date, time) };
+  const nearby = dates?.find(d => d > date) ?? dates?.at(-1);
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-16">
-      <header className="flex flex-wrap items-center justify-between gap-3 py-4">
+    <>
+      <header className="mast">
         <Logo />
-        <div className="flex max-w-full flex-wrap items-center gap-2">
-          <input
-            type="date"
-            aria-label="School date"
-            value={date}
-            disabled={saving}
-            onChange={(e) => {
-              if (!e.target.value) return;
-              setDay(null);
-              setDate(e.target.value);
-              refresh();
-            }}
-            className="h-10 min-w-0 max-w-full rounded-control border border-line-strong bg-surface px-3"
-          />
-          <Button variant="ghost" disabled={action.disabled} onClick={() => refresh()}>Refresh</Button>
-          <Button variant="ghost" disabled={saving} onClick={switchAccount}>Switch account</Button>
+        <div className="row account">
+          <button className="icon" aria-label="Refresh schedule" title="Refresh schedule" disabled={disabled} onClick={() => { setNotice(""); refresh(); }}>
+            <RefreshCw className={loading ? "spin" : ""} />
+          </button>
+          <div className="identity"><strong title={name}>{name}</strong>{role && <span>{roles[role]}</span>}</div>
+          <button className="quiet" disabled={saving} aria-label="Sign out" title="Sign out of all tabs"
+            onClick={() => { if (!dirty || confirm("Discard your unsaved busy times and sign out?")) signOut(); }}>
+            <LogOut /><span>Sign out</span>
+          </button>
         </div>
       </header>
-      {error && <Banner tone="risk" title={error} />}
-      {loading && !day && <p role="status">Loading school day…</p>}
-      {day && (
-        <div className="space-y-4">
-          <PhaseBanner day={day} />
-          {day.role === "PARENT" && <ParentView date={date} data={day.data} {...action} />}
-          {day.role === "TEACHER" && <TeacherView date={date} data={day.data} {...action} />}
-          {day.role === "COORDINATOR" && <CoordinatorView date={date} run={day.runStatus} data={day.data} canStart={canStart} {...action} />}
+      <main className={role === "COORDINATOR" ? "shell school" : "shell"}>
+        <div className="page-head">
+          <div>
+            <h1>{role ? titles[role] : "School day"}</h1>
+            {day?.phase === "PUBLISHED" && <div className="status"><span />Published · IST</div>}
+          </div>
+          <Dates today={isoDay(time)} date={date} dates={dates} change={change} disabled={saving} />
         </div>
-      )}
-    </div>
-  );
-}
-
-function PhaseBanner({ day }: { day: DayResponse }) {
-  const failed = day.runStatus?.state === "FAILED" ? ` Last run failed: ${day.runStatus.failureReason}.` : "";
-  switch (day.phase) {
-    case "OPEN":
-      return <Banner tone="info" title="Phone plan pending.">Parents can mark busy times from 18:00 the previous day and teachers can confirm attendance from midnight. Both close at 08:00 IST, or earlier if the coordinator makes the plan first.{failed}</Banner>;
-    case "GENERATING":
-      return <Banner tone="warn" title="Making the phone plan…">This page refreshes by itself.</Banner>;
-    case "PUBLISHED":
-      return <Banner tone="ok" title="Phone plan published." />;
-    case "FALLBACK":
-      return <Banner tone="warn" title="No plan was published by 09:00.">The original timetable applies. Lessons of absent teachers are cancelled.{failed}</Banner>;
-  }
-}
-
-function Login({ error }: { error?: string }) {
-  return (
-    <main className="mx-auto mt-24 max-w-sm space-y-6 px-4 text-center">
-      <div className="flex justify-center"><Logo /></div>
-      <p className="text-ink-2">One phone per home. Sign in with the account your school gave you.</p>
-      {error && <Banner tone="risk" title={error} />}
-      <Button variant="primary" className="w-full" onClick={signIn}>Sign in</Button>
-    </main>
+        {error && <div role="alert" className="error mb-5">{error} <button className="underline" onClick={refresh}>Retry</button></div>}
+        {notice && !loading && !error && <p role="alert" className="notice">{notice}</p>}
+        {loading && !day && <p role="status" className="row empty"><LoaderCircle className="spin" /> Loading schedule…</p>}
+        {missing && !loading && <section className="empty">
+          <CalendarOff />
+          <h2>No school on {formatDay(date)}</h2>
+          {nearby && <button className="secondary mt-5" onClick={() => change(nearby)}>View {formatDay(nearby)}</button>}
+        </section>}
+        {day && <>
+          {day.phase === "GENERATING" && day.runStatus && <RunProgress started={day.runStatus.startedAt} />}
+          {day.phase === "FALLBACK" && <p className="notice">Original timetable · No plan was published by 09:00 IST. {role === "PARENT" && "Choose who uses the phone if classes overlap."}</p>}
+          {day.runStatus?.state === "FAILED" && <p className="error mb-4" role="alert">The plan {day.runStatus.failureReason === "SOLVER_TIMEOUT" ? "took too long" : "couldn’t be completed"}. Responses are still locked. {role !== "COORDINATOR" && "Your coordinator can try again."}</p>}
+          {day.role === "PARENT" && <ParentView day={day} draft={draft} onDraft={setDraft} {...actions} />}
+          {day.role === "TEACHER" && <TeacherView day={day} {...actions} />}
+          {day.role === "COORDINATOR" && <CoordinatorView day={day} {...actions} />}
+          {day.phase === "OPEN" && ((day.role === "TEACHER" && !day.data.attendance.editable) ||
+            (day.role === "PARENT" && !day.data.phone.editable && day.data.children.length > 0)) &&
+            <p className="waiting">If the school hasn’t published a plan by 09:00 IST, the original timetable will appear here.</p>}
+        </>}
+      </main>
+    </>
   );
 }
 
 const root = createRoot(document.getElementById("root")!);
 async function startApp() {
+  const params = new URLSearchParams(location.search);
   if (location.pathname === "/callback") {
-    // Logout returns without a code. Start a fresh sign-in with a new verifier.
-    if (!location.search) return signIn();
-    const params = new URLSearchParams(location.search);
     history.replaceState(null, "", "/");
-    await finishSignIn(params);
+    if (params.size) {
+      root.render(<main className="shell empty" role="status"><Logo /><p className="row mt-5"><LoaderCircle className="spin" />Signing in…</p></main>);
+      await finishSignIn(params);
+    }
   }
-  root.render(<StrictMode>{token() ? <App /> : <Login />}</StrictMode>);
+  root.render(token() ? <App /> : <Welcome />);
 }
-startApp().catch((e) => root.render(<Login error={e.message} />));
+startApp().catch(() => root.render(<Welcome error="Couldn’t sign in. Please try again." />));

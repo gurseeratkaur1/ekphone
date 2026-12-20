@@ -1,220 +1,200 @@
-import { useEffect, useState } from "react";
-import {
-  putAttendance, putAvailability, slotTime, startRun, SLOTS, SUBJECT,
-  type CoordinatorDay, type RunStatus, type Mark, type Outcome, type ParentDay, type TeacherDay,
-} from "./api";
-import { Button, Card, cx, JoinLink, Pill, type Tone } from "./components/ui";
+import { useState } from "react";
+import { Check, ChevronDown, LockKeyhole, Video, VideoOff } from "lucide-react";
+import { childName } from "./names";
+import { classEnd, classTime, putAttendance, putAvailability, slotTime, SLOTS, SUBJECT, type DayResponse, type Lesson, type Outcome, type ParentDay } from "./api";
+import { at, Dialog, formatDay, isoDay, now } from "./components/ui";
 
-interface Actions {
-  date: string;
-  submit: (action: () => Promise<unknown>) => Promise<void>;
-  saving: boolean;
+export interface Actions {
+  live?: string;
   disabled: boolean;
+  saving: boolean;
+  submit: (write: () => Promise<DayResponse>) => void;
 }
 
-// ---------- Parent ----------
-const OUTCOME: Record<Outcome, [Tone, string]> = {
-  OFFERED: ["ok", "Use the phone"],
-  CLASH: ["warn", "Phone with a sibling"],
-  BLOCKED: ["neutral", "Phone busy"],
-  CANCELLED: ["risk", "Cancelled"],
+type Entry = Lesson & {
+  title: string;
+  color?: number;
+  who: string[];
+  outcome: Outcome | null;
+  joinUrl: string | null;
 };
 
-export function ParentView({ date, data, submit, saving, disabled }: Actions & { data: ParentDay }) {
-  const { phone } = data;
-  const [busy, setBusySlots] = useState(new Set(phone.blockedSlots));
-  useEffect(() => setBusySlots(new Set(phone.blockedSlots)), [phone]);
-  const changed = busy.size !== phone.blockedSlots.length || phone.blockedSlots.some((slot) => !busy.has(slot));
-  const names = Object.fromEntries(data.children.map((c) => [c.childId, c.displayName]));
-  const toggle = (slot: string) =>
-    setBusySlots((s) => {
-      const next = new Set(s);
-      if (!next.delete(slot)) next.add(slot);
-      return next;
-    });
-
-  return (
-    <>
-      <Card title="Children">
-        <ul className="flex flex-wrap gap-2">
-          {data.children.map((c) => (
-            <li key={c.childId}><Pill tone="accent">{c.displayName} · {c.sectionId}</Pill></li>
-          ))}
-        </ul>
-      </Card>
-
-      <Card title="When is the phone busy?" right={<Pill tone={phone.confirmed && !changed ? "ok" : "neutral"}>{changed ? "Unsaved changes" : phone.confirmed ? "Saved" : "Not sent: free all day"}</Pill>}>
-        <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
-          {SLOTS.map(([slot, time]) => (
-            <button
-              key={slot}
-              disabled={disabled || !phone.editable}
-              aria-pressed={busy.has(slot)}
-              onClick={() => toggle(slot)}
-              className={cx("num h-12 rounded-control border text-[14px] font-medium disabled:opacity-60", busy.has(slot) ? "hatch border-ink-3 bg-subtle" : "border-line-strong bg-surface")}
-            >
-              {time}
-            </button>
-          ))}
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Button
-            variant="primary"
-            busy={saving}
-            disabled={disabled || !phone.editable}
-            onClick={() => submit(() => putAvailability(date, [...busy].sort()))}
-          >
-            Save busy times
-          </Button>
-          {!phone.editable && <span className="text-ink-3">Editing is closed for this date.</span>}
-        </div>
-      </Card>
-
-      <Card title="Lessons">
-        {data.lessons.length === 0 ? (
-          <p className="text-ink-3">Lessons appear here once the plan is published, or at 09:00.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <tbody>
-                {data.lessons.map((l) => (
-                  <tr key={l.childId + l.lessonId} className="border-t border-line">
-                    <td className="num py-2 pr-3 font-bold">{slotTime(l.slotId)}</td>
-                    <td className="py-2 pr-3">{names[l.childId]}</td>
-                    <td className="py-2 pr-3">{SUBJECT[l.subject]}</td>
-                    <td className="py-2 pr-3">
-                      {l.outcome ? <Pill tone={OUTCOME[l.outcome][0]}>{OUTCOME[l.outcome][1]}</Pill> : l.status === "CANCELLED" && <Pill tone="risk">Cancelled</Pill>}
-                    </td>
-                    <td className="py-2 text-right"><JoinLink href={l.joinUrl} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-    </>
-  );
+function meetingLink(url: string | null) {
+  if (!url) return null;
+  let link: URL;
+  try { link = new URL(url); } catch { return null; }
+  const { protocol, hostname } = link;
+  if (protocol !== "https:" || /(^|\.)(example\.(com|org|net)|invalid|example)\.?$/i.test(hostname)) return null;
+  return url;
 }
 
-// ---------- Teacher ----------
-export function TeacherView({ date, data, submit, saving, disabled }: Actions & { data: TeacherDay }) {
-  const { attendance } = data;
-  const mark = (m: Mark) => submit(() => putAttendance(date, m));
-
-  return (
-    <>
-      <Card title="Are you teaching on this date?" right={<Pill tone={attendance.mark === "PRESENT" ? "ok" : attendance.mark === "ABSENT" ? "risk" : "neutral"}>{attendance.mark === "UNCONFIRMED" ? "Not confirmed" : attendance.mark === "PRESENT" ? "Present" : "Absent"}</Pill>}>
-        <div className="flex flex-wrap gap-2">
-          <Button variant={attendance.mark === "PRESENT" ? "primary" : "secondary"} disabled={disabled || !attendance.editable} busy={saving} onClick={() => mark("PRESENT")}>Present</Button>
-          <Button variant={attendance.mark === "ABSENT" ? "primary" : "secondary"} disabled={disabled || !attendance.editable} busy={saving} onClick={() => mark("ABSENT")}>Absent</Button>
-        </div>
-        {!attendance.editable && <p className="mt-2 text-ink-3">Attendance is open from 00:00 to 08:00 IST.</p>}
-      </Card>
-
-      <Card title={`${SUBJECT[data.subject]} lessons`}>
-        {data.lessons.length === 0 ? (
-          <p className="text-ink-3">Your lessons appear here once the plan is published, or at 09:00.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left">
-              <tbody>
-                {data.lessons.map((l) => (
-                  <tr key={l.lessonId} className="border-t border-line">
-                    <td className="num py-2 pr-3 font-bold">{slotTime(l.slotId)}</td>
-                    <td className="py-2 pr-3">Section {l.sectionId}</td>
-                    <td className="py-2 pr-3">{l.status === "CANCELLED" && <Pill tone="risk">Cancelled</Pill>}</td>
-                    <td className="py-2 text-right"><JoinLink href={l.joinUrl} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-    </>
-  );
+function Join({ entry }: { entry: Entry }) {
+  const [open, setOpen] = useState(false);
+  const { slotId, title, who, sectionId } = entry;
+  if (!slotId) return null;
+  const url = meetingLink(entry.joinUrl);
+  const time = classTime(slotId);
+  const label = `Join ${title} at ${time} for ${who.join(" & ")}`;
+  const content = <><Video />Join</>;
+  if (url) return <a className="join" href={url} target="_blank" rel="noreferrer noopener"
+    aria-label={label} title={label}>{content}</a>;
+  return <>
+    <button className="join" aria-label={label} aria-haspopup="dialog" onClick={() => setOpen(true)}>{content}</button>
+    {open && <Dialog title={`${title} · Section ${sectionId}`} close={() => setOpen(false)}>
+      <div className="classroom">
+        <VideoOff />
+        <strong className="time">{time} IST</strong>
+        <p>Classroom preview. Your camera and microphone are off.</p>
+        <button className="primary" onClick={() => setOpen(false)}>Leave classroom</button>
+      </div>
+    </Dialog>}
+  </>;
 }
 
-// ---------- Coordinator ----------
-const SHORT = { ENGLISH: "EN", HINDI: "HI", MATHS: "MA", ENVIRONMENTAL_STUDIES: "EVS" } as const;
+function Agenda({ entries, live, filter }: { entries: Entry[]; live?: string; filter?: Set<string> }) {
+  const owner = new Map(entries.filter(e => e.outcome === "OFFERED").map(e => [e.slotId, e.who.join(" & ")]));
+  const available: Entry[] = [];
+  const unavailable: Entry[] = [];
+  for (const entry of entries) {
+    if (filter && !filter.has(entry.lessonId)) continue;
+    if (entry.status === "CANCELLED" || entry.outcome === "BLOCKED" || entry.outcome === "CLASH") unavailable.push(entry);
+    else available.push(entry);
+  }
 
-export function CoordinatorView({ date, run, data, canStart, submit, saving, disabled }: Actions & {
-  run: RunStatus | null;
-  data: CoordinatorDay;
-  canStart: boolean;
-}) {
-  const sections = [...new Set(data.timetable.map((l) => l.sectionId))].sort();
-  const cell = new Map(data.timetable.map((l) => [`${l.sectionId}/${l.slotId}`, l]));
-  const cancelled = data.timetable.filter((l) => l.status === "CANCELLED");
-
-  return (
-    <>
-      <Card
-        title="Phone plan"
-        right={
-          canStart && (
-            <Button variant="primary" busy={saving} disabled={disabled} onClick={() => submit(() => startRun(date))}>
-              {run?.state === "FAILED" ? "Try again" : "Make the plan"}
-            </Button>
-          )
-        }
-      >
-        <p className="text-ink-2">
-          {run ? <>Last run <span className="font-medium">{run.state.toLowerCase()}</span>{run.failureReason && ` (${run.failureReason})`}.</> : "No run yet."} Making the plan closes parent and teacher input for this date.
-        </p>
-        {data.totals && (
-          <dl className="mt-4 grid grid-cols-3 gap-3 sm:grid-cols-6">
-            {([["Required", data.totals.required], ["Offered", data.totals.offered], ["Phone busy", data.totals.blocked], ["Clashes", data.totals.clashes], ["Cancelled lessons", data.totals.cancelledLessons], ["Moved lessons", data.totals.movedLessons]] as const).map(([k, v]) => (
-              <div key={k} className="rounded-control bg-subtle p-3">
-                <dt className="text-[13px] text-ink-3">{k}</dt>
-                <dd className="num text-[20px] font-bold">{v}</dd>
+  function list(items: Entry[], label: string) {
+    const groups = new Map<string | null, Entry[]>();
+    for (const entry of items) {
+      if (!groups.has(entry.slotId)) groups.set(entry.slotId, []);
+      groups.get(entry.slotId)!.push(entry);
+    }
+    return <ol className="agenda" aria-label={label}>
+      {[...groups].map(([slot, lessons]) => {
+        const time = slotTime(slot);
+        return <li key={slot ?? "cancelled"} aria-current={slot === live ? "time" : undefined}>
+          <div className="time">{time}
+            {slot && <span className="end">{classEnd(time)}</span>}
+            {slot === live && <span className="live">Live</span>}
+          </div>
+          <div className="classes">{lessons.map(e => {
+            const cancelled = e.status === "CANCELLED";
+            const reason = cancelled ? "Cancelled" : e.outcome === "BLOCKED" ? "Phone busy" :
+              e.outcome === "CLASH" ? `Phone with ${owner.get(slot) || "a sibling"}` : "";
+            return <div className="class-row" key={e.lessonId}>
+              <div className="agenda-lesson" data-color={e.color}>
+                <strong>{e.title}</strong>
+                {(!filter || e.who.length > 1) && <span>{e.who.join(" & ")}{e.who.length > 1 && !reason && " · Together"}</span>}
               </div>
-            ))}
-          </dl>
-        )}
-      </Card>
+              {reason && <span className="reason">{reason}</span>}
+              {!cancelled && <Join entry={e} />}
+            </div>;
+          })}</div>
+        </li>;
+      })}
+    </ol>;
+  }
 
-      <Card title="Inputs">
-        <p className="num">Households that sent busy times: <b>{data.submittedHouseholds}</b> of {data.totalHouseholds}</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          {([["Present", "ok", data.presentTeacherIds], ["Absent", "risk", data.absentTeacherIds], ["Not confirmed", "neutral", data.unconfirmedTeacherIds]] as const).map(([label, tone, ids]) => (
-            <div key={label}>
-              <p className="mb-1 text-[13px] font-bold text-ink-2">{label} ({ids.length})</p>
-              <div className="flex flex-wrap gap-1">{ids.map((id) => <Pill key={id} tone={tone}>{id}</Pill>)}</div>
-            </div>
-          ))}
-        </div>
-      </Card>
+  return <>
+    {available.length > 0 && list(available, "Class schedule")}
+    {unavailable.length > 0 && <details className="unavailable" open={!available.length}>
+      <summary className="row">Unavailable <span>{unavailable.length}</span><ChevronDown /></summary>
+      {list(unavailable, "Unavailable classes")}
+    </details>}
+  </>;
+}
 
-      {sections.length > 0 && (
-        <Card title="Timetable">
-          <div className="overflow-x-auto">
-            <table className="num w-full text-center text-[13px]">
-              <thead>
-                <tr>
-                  <th className="p-1 text-left">Section</th>
-                  {SLOTS.map(([slot, time]) => <th key={slot} className="p-1 font-medium text-ink-3">{time}</th>)}
-                </tr>
-              </thead>
-              <tbody>
-                {sections.map((s) => (
-                  <tr key={s} className="border-t border-line">
-                    <td className="p-1 text-left font-bold">{s}</td>
-                    {SLOTS.map(([slot]) => {
-                      const l = cell.get(`${s}/${slot}`);
-                      return <td key={slot} className="p-1" title={l && `${SUBJECT[l.subject]} · ${l.teacherId}`}>{l && SHORT[l.subject]}</td>;
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {cancelled.length > 0 && (
-            <p className="mt-3 text-ink-2">Cancelled: {cancelled.map((l) => `${l.sectionId} ${SUBJECT[l.subject]}`).join(", ")}</p>
-          )}
-        </Card>
-      )}
-    </>
-  );
+export function FamilySchedule({ data, live }: { data: ParentDay; live?: string }) {
+  const [child, select] = useState("");
+  const names = new Map(data.children.map((c, i) => [c.childId, { name: childName(c), color: i }]));
+  const lessons = new Map<string, Entry>();
+  for (const row of data.lessons) {
+    const person = names.get(row.childId);
+    const who = person?.name ?? row.childId;
+    const shared = lessons.get(row.lessonId);
+    if (shared) shared.who.push(who);
+    else lessons.set(row.lessonId, { ...row, title: SUBJECT[row.subject], who: [who], color: person?.color });
+  }
+  const entries = [...lessons.values()].sort((a, b) => (a.slotId ?? "Z").localeCompare(b.slotId ?? "Z"));
+  const ids = child ? new Set(data.lessons.filter(l => l.childId === child).map(l => l.lessonId)) : undefined;
+  return <>
+    {data.children.length > 1 && <div className="tabs children" role="group" aria-label="Filter by child">
+      <button aria-pressed={!child} onClick={() => select("")}><span className="everyone">Everyone</span><span className="all">All</span></button>
+      {data.children.map((c, i) => <button key={c.childId} aria-pressed={child === c.childId}
+        onClick={() => select(c.childId)}><span className="child-name"><i data-color={i} />{childName(c)}</span><span className="section-id">{c.sectionId}</span></button>)}
+    </div>}
+    <Agenda key={child} entries={entries} filter={ids} live={live} />
+  </>;
+}
+
+export function ParentView({ day, live, submit, disabled, saving, draft, onDraft }: Actions & {
+  day: Extract<DayResponse, { role: "PARENT" }>;
+  draft: string[] | null;
+  onDraft: (slots: string[] | null) => void;
+}) {
+  const { date, data } = day;
+  const { phone } = data;
+  const busy = draft ?? phone.blockedSlots;
+  if (!data.children.length) return <p className="empty">No children are enrolled for this date.</p>;
+  if (data.lessons.length) return <FamilySchedule data={data} live={live} />;
+  const opens = at(date, "08:00") - 14 * 3600000;
+  const early = !day.runStatus && now() < opens;
+  function toggle(id: string) {
+    const slots = busy.includes(id) ? busy.filter(s => s !== id) : [...busy, id].sort();
+    onDraft(slots.join() === phone.blockedSlots.join() ? null : slots);
+  }
+  return <section className="response">
+    <h2>{phone.editable ? "When is the phone busy?" : "Phone availability"}</h2>
+    <p className="roster">{data.children.map(c => <span key={c.childId}>{childName(c)} · {c.sectionId}</span>)}</p>
+    {phone.editable ? <>
+      <p>Select times when your children can’t use the phone.</p>
+      <div className="slots">
+        {["Before lunch", "After lunch"].map((period, i) => <fieldset key={period}>
+          <legend>{period} · IST</legend>
+          {SLOTS.slice(i * 5, i * 5 + 5).map(([id]) => <label key={id}>
+            <input type="checkbox" checked={busy.includes(id)} disabled={disabled} onChange={() => toggle(id)} />
+            {classTime(id)}
+          </label>)}
+        </fieldset>)}
+      </div>
+      <div className="form-actions">
+        <p role="status">{draft && "Unsaved · "}{busy.length ? `${busy.length} busy ${busy.length === 1 ? "period" : "periods"}` : (draft || phone.confirmed) && "Free all day"}</p>
+        <button className="primary" disabled={disabled || (phone.confirmed && !draft)}
+          onClick={() => submit(async () => ({ ...day, data: { ...data, phone: await putAvailability(date, busy) } }))}>
+          {saving ? "Saving…" : phone.confirmed && !draft ? <><Check />Saved</> : busy.length ? "Save busy times" : "Confirm free all day"}
+        </button>
+      </div>
+      <small>Save by 08:00 IST. The form closes earlier if planning starts.</small>
+    </> : early ? <p>Mark busy times from 18:00 IST on {formatDay(isoDay(opens))}.</p> : <>
+      <p className="row"><LockKeyhole />{phone.confirmed ? "Saved and locked" : "Locked without a response"}</p>
+      <p className="mt-2">{busy.length ? "Busy at " + busy.map(classTime).join(", ") + " IST" : "Phone free all day"}</p>
+    </>}
+  </section>;
+}
+
+export function TeacherView({ day, live, submit, saving, disabled }: Actions & { day: Extract<DayResponse, { role: "TEACHER" }> }) {
+  const { date, data } = day;
+  const { attendance } = data;
+  const label = attendance.mark === "ABSENT" ? "Absent" : attendance.mark === "PRESENT" ? "Present" : "Unconfirmed";
+  return <>
+    {attendance.editable ? <section className="response">
+      <h2>Are you teaching on {formatDay(date)}?</h2>
+      <p className="mt-2">Marking absent cancels your classes for this day.</p>
+      <div className="row mt-5 flex-wrap attendance">
+        {(["PRESENT", "ABSENT"] as const).map(mark => <button key={mark}
+          className="secondary" aria-pressed={attendance.mark === mark}
+          disabled={disabled || attendance.mark === mark}
+          onClick={() => submit(async () => ({ ...day, data: { ...data, attendance: await putAttendance(date, mark) } }))}>
+          {attendance.mark === mark && <Check />}{mark === "PRESENT" ? "Present" : "Absent"}
+        </button>)}
+        <span role="status">{saving ? "Saving…" : attendance.mark !== "UNCONFIRMED" && "Saved"}</span>
+      </div>
+      <small>Confirm by 08:00 IST. The form closes earlier if planning starts.</small>
+    </section> : data.lessons.length === 0 ? <section className="response">
+      <h2>Attendance · {label}</h2>
+      <p className="mt-2">{!day.runStatus && now() < at(date, "00:00") ? "Confirm between midnight and 08:00 IST on this date." :
+        attendance.mark === "UNCONFIRMED" ? "The school schedules unconfirmed teachers as present." : "Attendance is locked."}</p>
+    </section> : <p className="teacher-status">Attendance · <strong>{label}</strong></p>}
+    {data.lessons.length > 0 && <Agenda live={live} entries={data.lessons.map(l => ({
+      ...l, title: SUBJECT[data.subject], who: [`Section ${l.sectionId}`], outcome: l.slotId ? "OFFERED" : "CANCELLED",
+    }))} />}
+  </>;
 }

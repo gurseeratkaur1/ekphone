@@ -20,8 +20,9 @@ A daily timetable that helps siblings share one phone when winter smog moves sch
 Copy [full.example.json](infra/full.example.json) into the ignored `local/` directory as `school.json`. The sample dates, usernames and non-routable host illustrate the configuration. Replace them for the deployment.
 
 - List only permitted school dates in `schoolDates`. Omit holidays. Set `joinedOn` for the full roster. Optional `enrollment` maps individual child IDs to planned joining dates.
+- The web app shows fictional names for generated parent usernames (`parent-h1` through `parent-h453`), student labels and teacher placeholders, independently of the clock. Existing profile and roster names take precedence.
 - The full generator fills 25 sections of 30 pupils (`CLASS_SIZE` in `fixtures.py`) and 453 households, including the eight same-section sibling pairs. It assigns five specialists per subject, one per grade, rotating the original slots across sections. IDs are `C0001`–`C0750`, `H1`–`H453`, `T<subject number><grade>` and `L<section>_<subject number>`. Subject numbers follow English, Hindi, Maths and Environmental Studies in that order.
-- Set `joinHost` to the approved lowercase hostname. By default the link is `https://<joinHost>/<lessonId>`. Optional `joinUrls` maps lesson IDs to exact HTTPS links on that host.
+- Set `joinHost` to the approved lowercase hostname. By default the link is `https://<joinHost>/<lessonId>`. Optional `joinUrls` maps lesson IDs to exact HTTPS links on that host. Join opens a classroom preview for the homepage sample and placeholder hosts such as `meet.example.com`. Use real meeting URLs for video calls.
 - Each account takes a Cognito `username`. Use one household for a parent, one teacher for a teacher, and neither for a coordinator. Each subject has one dataset and role. The setup script suppresses invitations and prompts for a permanent password for users in the initial password-change state. Keep passwords out of JSON.
 
 ## Mumbai deployment
