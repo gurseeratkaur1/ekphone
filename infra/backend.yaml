@@ -196,7 +196,7 @@ Resources:
                 Resource: !Sub
                   - 'arn:${AWS::Partition}:s3:::${Bucket}/*'
                   - Bucket: !If [CreateWebBucket, !Ref WebFiles, !Ref ExistingWebBucket]
-  WebFunction:  # renamed: "Web" was a CloudFront distribution, and CloudFormation cannot change a type in place
+  Web:
     Type: AWS::Lambda::Function
     Properties:
       Role: !GetAtt WebRole.Arn
@@ -237,14 +237,14 @@ Resources:
     Properties:
       ApiId: !Ref Gateway
       IntegrationType: AWS_PROXY
-      IntegrationUri: !GetAtt WebFunction.Arn
+      IntegrationUri: !GetAtt Web.Arn
       IntegrationMethod: POST
       PayloadFormatVersion: '2.0'
   WebPermission:
     Type: AWS::Lambda::Permission
     Properties:
       Action: lambda:InvokeFunction
-      FunctionName: !Ref WebFunction
+      FunctionName: !Ref Web
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Gateway}/*/*/*'
   Home:
