@@ -82,12 +82,9 @@ function App() {
 
   useEffect(() => {
     if (!day || disabled || day.phase === "PUBLISHED") return;
-    // Poll fast while a plan is being made. Families also check today's date once a minute,
-    // so they see the plan start and publish without refreshing.
-    const delay = day.phase === "GENERATING" ? 3000
-      : day.role !== "COORDINATOR" && date === isoDay(now()) ? 60000 : Infinity;
+    const delay = day.phase === "GENERATING" ? 3000 : 60000;
     const onFocus = () => { if (!document.hidden) refresh(); };
-    const timer = delay < 2147483647 ? setTimeout(onFocus, delay) : undefined;
+    const timer = setTimeout(onFocus, delay);
     document.addEventListener("visibilitychange", onFocus);
     return () => {
       clearTimeout(timer);
@@ -158,7 +155,7 @@ function App() {
         {loading && !day && <p role="status" className="row empty"><LoaderCircle className="spin" /> {t("loading")}</p>}
         {day && <>
           {day.phase === "GENERATING" && <RunProgress />}
-          {day.runStatus?.state === "FAILED" && <p className="error mb-4" role="alert">{t(day.runStatus.failureReason === "SOLVER_TIMEOUT" ? "failedTimeout" : "failedOther")} {t("failedLocked")} {role !== "COORDINATOR" && t("failedRetry")}</p>}
+          {day.runStatus?.state === "FAILED" && <p className="error mb-4" role="alert">{t(day.runStatus.failureReason === "SOLVER_TIMEOUT" ? "failedTimeout" : "failedOther")} {t("failedOpen")} {role !== "COORDINATOR" && t("failedRetry")}</p>}
           {day.role === "PARENT" && <ParentView day={day} draft={draft} onDraft={setDraft} {...actions} />}
           {day.role === "TEACHER" && <TeacherView day={day} {...actions} />}
           {day.role === "COORDINATOR" && <CoordinatorView day={day} {...actions} />}

@@ -125,6 +125,7 @@ class Store:
         return row
 
     def open_day(self, dataset, day):
+        require(valid_id(dataset) and valid_date(day))
         row = dict(datasetId=dataset, date=day, runId=None)
         try:
             self.db.put_item(TableName=self.table, Item=item(f"DAYS#{dataset}", day, row)[0],
@@ -166,15 +167,15 @@ class Store:
                 raise Conflict from exc
             raise
 
-    def save(self, dataset, day, sk, row, only_new=False):
+    def save(self, dataset, day, sk, row, only_new=False, *, failed_run=None):
         put = {"TableName": self.table, "Item": item(f"INPUT#{dataset}#{day}", sk, row)[0]}
         if only_new:
             put["ConditionExpression"] = "attribute_not_exists(PK)"
         self.transact([
             {"ConditionCheck": {
                 **self.key(f"DAYS#{dataset}", day),
-                "ConditionExpression": "attribute_exists(PK) AND runId = :empty",
-                "ExpressionAttributeValues": pack({":empty": None})}},
+                "ConditionExpression": "attribute_exists(PK) AND runId = :expected",
+                "ExpressionAttributeValues": pack({":expected": failed_run})}},
             {"Put": put},
         ])
 

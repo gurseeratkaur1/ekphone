@@ -12,7 +12,7 @@ from backend import results, views, worker
 from backend.domain import instant, now
 from fixtures import build
 from scheduling_engine import exchange
-from showcase import TARGET, example_school
+from showcase import TARGET, example_school, generate
 
 
 class MemorySchool:
@@ -119,20 +119,30 @@ def test_full_school_publication():
     assert len(db.rows[run["runId"]]) == 453
 
 
-def test_walkthrough():
-    data = json.loads(TARGET.read_text())
-    assert len(data["cases"]) == 32
-    for key, case in data["cases"].items():
-        assert len(key) == 5 and set(key) <= {"0", "1"}
-        assert case["required"] == (18 if key[3] == "1" else 24)
+@pytest.mark.parametrize("source", [lambda: json.loads(TARGET.read_text()), generate], ids=["saved", "rebuilt"])
+def test_walkthrough(source):
+    data = source()
+    cases = data["cases"]
+    assert set(cases) == {"withoutHistory", "withHistory", "calls", "absent"}
+    assert len(data["history"]) == 2
+    for key, case in cases.items():
+        assert case["required"] == (18 if key == "absent" else 24)
         assert case["accessible"] == sum(map(len, case["offered"].values()))
-        for i, (home, blocks) in enumerate(data["busy"].items()):
-            streams = {case["slots"][lid] for lid in case["offered"][home]}
-            assert len(streams) == len(set(case["offered"][home]))
-            if key[i] == "1":
-                assert streams.isdisjoint(blocks)
-    assert data["cases"]["00001"]["accessible"] == 22
-    assert data["cases"]["10011"]["accessible"] == 17
+        for home, offers in case["offered"].items():
+            streams = {case["slots"][lid] for lid in offers}
+            assert len(streams) == len(set(offers))
+            if key == "calls" and home == "H1":
+                assert streams.isdisjoint(data["calls"])
+        assert len(case["offered"]["H1"]) == {"calls": 8, "absent": 9}.get(key, 10)
+    assert cases["withHistory"]["moved"] == 6
+    assert cases["withHistory"]["accessible"] == cases["withoutHistory"]["accessible"] == 22
+    assert cases["absent"]["accessible"] == 18
+    for kid in data["children"]:
+        if kid["householdId"] == "H1":
+            past = sum(len(day[kid["childId"]]) for day in data["history"])
+            missed = sum(l["sectionId"] == kid["sectionId"] and l["lessonId"] not in cases["withHistory"]["offered"]["H1"]
+                         for l in data["lessons"])
+            assert past + missed == 2
 
 
 def test_answers_stay_open_until_a_plan_starts_and_no_lessons_show_before_publication():
@@ -149,6 +159,9 @@ def test_answers_stay_open_until_a_plan_starts_and_no_lessons_show_before_public
     parent, teacher = view("PARENT", running, householdId="H2"), view("TEACHER", running, teacherId="T3")
     assert parent["phase"] == "GENERATING" and not parent["data"]["phone"]["editable"]
     assert parent["data"]["lessons"] == [] and not teacher["data"]["attendance"]["editable"]
+    failed = dict(running, state="FAILED", failureReason="SOLVER_TIMEOUT")
+    assert view("PARENT", failed, householdId="H2")["data"]["phone"]["editable"]
+    assert view("TEACHER", failed, teacherId="T3")["data"]["attendance"]["editable"]
 
 
 def test_meeting_link_cannot_serve_two_classes_that_may_overlap():

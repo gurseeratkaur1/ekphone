@@ -11,7 +11,7 @@ import time
 
 import boto3
 
-from backend.domain import SLOTS, instant, now
+from backend.domain import SLOTS, instant, now, valid_date, valid_id
 from backend.store import STORAGE_ERRORS, Conflict, Store
 
 PACE = 0.05     # seconds between households: leaves room for real saves on the day record
@@ -24,6 +24,8 @@ def main():
     parser.add_argument("date")
     parser.add_argument("--stack", required=True)
     args = parser.parse_args()
+    if not valid_id(args.dataset) or not valid_date(args.date):
+        parser.error("Expected a valid dataset ID and a real date in YYYY-MM-DD format.")
     outputs = boto3.client("cloudformation").describe_stacks(StackName=args.stack)["Stacks"][0]["Outputs"]
     table = next(o["OutputValue"] for o in outputs if o["OutputKey"] == "TableName")
     store = Store(table)

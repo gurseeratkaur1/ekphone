@@ -51,20 +51,16 @@ def parent_view(store, account, day, children, lessons, slots, run, editable):
             "phone": phone(submitted, bool(own) and editable), "lessons": []}
     if not slots or not own:
         return data
-    outcomes = {}
-    published = run and run["state"] == "PUBLISHED"
-    if published:
-        row = store.get(run_pk(dataset, run["runId"]), "HOUSEHOLD#" + home)
-        check_household(row, home, run["runId"], own, by_section(lessons))
-        outcomes = {(o["childId"], o["lessonId"]): o["outcome"] for o in row["outcomes"]}
+    row = store.get(run_pk(dataset, run["runId"]), "HOUSEHOLD#" + home)
+    check_household(row, home, run["runId"], own, by_section(lessons))
+    outcomes = {(o["childId"], o["lessonId"]): o["outcome"] for o in row["outcomes"]}
     for child in own:
         for lesson in lessons:
             if lesson["sectionId"] != child["sectionId"]:
                 continue
             entry = lesson_view(lesson, slots)
-            outcome = outcomes.get((child["childId"], lesson["lessonId"]))
-            if published:
-                require((outcome == "CANCELLED") == (entry["slotId"] is None))
+            outcome = outcomes[child["childId"], lesson["lessonId"]]
+            require((outcome == "CANCELLED") == (entry["slotId"] is None))
             entry.update(childId=child["childId"], subject=lesson["subject"], outcome=outcome)
             data["lessons"].append(entry)
     data["lessons"].sort(key=order)
@@ -77,7 +73,7 @@ def day_view(store, account, day, run):
     children, lessons = active(school["CHILD"], day), school["LESSON"]
     teachers = {t["teacherId"]: t for t in school["TEACHER"]}
     phase = phase_for(run)
-    editable = run is None  # Open at any hour until the coordinator starts a plan.
+    editable = phase == "OPEN"
     phones, marks = {}, {}
     if role == "COORDINATOR":
         phones, marks = store.inputs(dataset, day)

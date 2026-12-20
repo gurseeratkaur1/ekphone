@@ -15,14 +15,17 @@ A daily timetable that helps siblings share one phone when winter smog moves sch
 | [fixtures.py](fixtures.py), [seed.py](seed.py) | 750-pupil school generator and data/account setup |
 | [frontend/](frontend/) | React web app for parents, teachers and the coordinator |
 
-## Three-family walkthrough
+## Example family walkthrough
 
 Open [the example](https://xsc8nzsp70.execute-api.ap-south-1.amazonaws.com/?example) or use **See an example family** on the homepage. It is a five-scene walkthrough of one synthetic family: three siblings sharing one phone, moved lessons, earlier missed turns, work calls and an absent teacher. Every plan it shows was solved and checked in advance. It requires no sign-in and writes nothing to DynamoDB. Use the arrow keys to change scenes, H to hide the controls for recording and R to reset. Add `&intro` to the URL to play the logo opening.
 
-1. Start with all phones free. Three siblings have 12 different classes concentrated in four slots. They can join four. The twins share four streams in 3B for eight offers, and Riya has four. That makes 16 of 24. Moving six classes gives the siblings ten slots, raising the total to 22. The two remaining misses are unavoidable.
-2. Switch off history, then restore it. The same 22 lessons are possible either way. Compare the three-day missed subjects table. With history, each sibling misses two lessons over three days.
-3. Select work calls and the Maths teacher’s absence. The siblings need nine classes and have eight free slots. Their offers rise from four to eight. The twins and Riya have nine offers between them. The total goes from 13 of 18 to 17 of 18. The six cancelled child-lessons are excluded.
-4. Try the market and delivery constraints separately. Compare which whole-section classes moved and which families benefited. Offers measure possible access, not recorded attendance.
+1. **One phone** shows three siblings with 12 lessons in four periods. They can join four.
+2. **Make room** switches between the original timetable and a plan that moves six classes. The siblings can join ten lessons. Each offer means a child can join, regardless of actual attendance.
+3. **Remember yesterday** compares plans with and without two days of earlier clashes. Both offer ten lessons today. With history, each sibling misses two lessons across the three days.
+4. **The phone is away** reserves 10:30 and 14:45 for work calls. The siblings can join eight lessons.
+5. **A teacher is absent** cancels Maths. The siblings can join all nine remaining lessons. Across the six pupils in the example school, all 18 remaining lessons are accessible.
+
+Each scene starts with its own settings. Work calls and absence are separate examples.
 
 ## Rebuild and test
 
@@ -38,7 +41,7 @@ npm --prefix frontend run build
 
 `tests/test_storage.py` runs the real `Store`, API and demo code against scripted DynamoDB replies (botocore `Stubber`), covering pagination, unprocessed batch writes, conditional transactions, duplicate worker claims and expiry races. It needs no AWS account.
 
-After changing the model or example, run `.venv/bin/python showcase.py` before testing and building. It rewrites `frontend/src/showcase.json` with 32 checked scenarios. Equal-score assignments can vary. Signed-in plans still run on the worker.
+After changing the model or example, run `.venv/bin/python showcase.py` before testing and building. It rewrites `frontend/src/showcase.json` with four checked plans. Equal-score assignments can vary. Signed-in plans still run on the worker.
 
 The [750-pupil benchmark](scheduling_engine/README.md#benchmark-the-solver) runs locally with reproducible phone availability. The AWS worker normally allows 60 seconds for solving, or 15 seconds with no history, busy slots or absences. The solver supports explicit budgets up to 120 seconds.
 
@@ -46,7 +49,7 @@ The [750-pupil benchmark](scheduling_engine/README.md#benchmark-the-solver) runs
 
 Copy [full.example.json](infra/full.example.json) into the ignored `local/` directory as `school.json`. Create `local/` if needed. Set the dates and usernames for this deployment and fill in the empty `joinHost`. Use `meet.example.com` for a preview with no video call.
 
-- `schoolDates` lists dates to create up front. Every other date opens as a school day the first time someone views it. Set `joinedOn` for the full roster. Optional `enrollment` maps individual child IDs to planned joining dates.
+- `schoolDates` lists dates to create up front. Other dates can be viewed without creating records. The first valid save or plan start creates the day. Set `joinedOn` for the full roster. Optional `enrollment` maps individual child IDs to planned joining dates.
 - For a new roster, `teacherNames` maps teacher IDs to display names. Only the coordinator receives this list. The web app shows fictional names for generated parent usernames (`parent-h1` through `parent-h453`), student labels and teacher placeholders, independently of the clock. Existing profile and roster names take precedence.
 - The full generator fills 25 sections of 30 pupils (`CLASS_SIZE` in `fixtures.py`) and 453 households, including the eight same-section sibling pairs. It assigns five specialists per subject, one per grade, rotating the original slots across sections. IDs are `C0001`–`C0750`, `H1`–`H453`, `T<subject number><grade>` and `L<section>_<subject number>`. Subject numbers follow English, Hindi, Maths and Environmental Studies in that order.
 - Set `joinHost` to the approved lowercase hostname. By default the link is `https://<joinHost>/<lessonId>`. Optional `joinUrls` maps lesson IDs to exact HTTPS links on that host. Only lessons sharing one teacher or one section may reuse a URL. The signed-in app opens a classroom preview for placeholder hosts. The homepage timetable is a static illustration.
@@ -120,7 +123,7 @@ For synthetic demo data only, choose a date with no plan started. Replace the sa
 .venv/bin/python demo.py D1 2026-12-21 --stack "$STACK_NAME"
 ```
 
-Each write checks that the day is unlocked and the household has no existing answer. The fill stops if planning starts. Use a fresh date for each rehearsal because starting a run freezes inputs even if it fails.
+Each write checks that the day is unlocked and the household has no existing answer. The fill stops if planning starts. Use a fresh date for each rehearsal. The fill script skips dates with any previous attempt, including failures.
 
 ## Run the web app
 
@@ -137,16 +140,16 @@ npm run dev                  # http://localhost:3000
 - Port 3000 and `/callback` must match the stack's `CallbackUrl` (`http://localhost:3000/callback`).
 - Sign-in uses the Cognito Hosted UI (authorization code + PKCE). The role comes from the account created by `seed.py`.
 - The API sends no CORS headers, so the browser calls `/v1/...` on port 3000 and Vite forwards it to `VITE_API_BASE`.
-- Every date is a school day, and there are no time windows. Parents mark busy times and teachers confirm attendance at any hour until the coordinator makes the plan, which closes input for that date. Families see lessons once the plan is published.
+- Every date is a school day, and there are no time windows. Parents mark busy times and teachers confirm attendance at any hour until planning starts. If a run fails, answers reopen until the coordinator retries. Families see lessons once the plan is published.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
 | Sign-in fails or redirects to the wrong page | Verify the client ID, domain, browser origin and registered callback. Use `http://localhost:3000` for local development. Sign in again after a 401. For a 403, check the account mapping and assigned role. |
-| Wrong date or answers closed | Check the selected date and IST clock. Answers close once the coordinator starts a plan. Keep the frontend, API and worker offsets identical and fixed throughout a run. |
+| Wrong date or answers closed | Check the selected date and IST clock. Answers are locked during planning and after publication. Keep the frontend, API and worker offsets identical and fixed throughout a run. |
 | A save or start has an uncertain result | Refresh the day before retrying. A 202 means the API accepted the run. Poll while `GENERATING`. Only the coordinator can retry a failed run. |
-| A run appears stuck | Check the worker’s CloudWatch logs by run ID for status and stage timings. If the worker never finished, a GET or POST after the 14-minute deadline marks the run expired. A retry uses the frozen inputs. |
+| A run appears stuck | Check the worker’s CloudWatch logs by run ID for status and stage timings. If the worker never finished, a GET or POST after the 14-minute deadline marks the run expired. A retry uses the latest saved answers and the same earlier published days. |
 | Deployment fails | Check the selected profile and region, CloudFormation stack events, Cognito domain availability and Lambda memory quota. For a frontend-only change, use the release steps above. |
 
 ## Remove a disposable AWS deployment

@@ -93,11 +93,11 @@ The subject values are `ENGLISH`, `HINDI`, `MATHS` and `ENVIRONMENTAL_STUDIES`. 
 | Lesson.sectionId / teacherId | Section→lessons; Teacher→sections | Derive on demand. |
 | Lesson.originalSlot | Dataset.blocks[slotId] | Usual time of the lesson; base for moved-lesson counts. |
 | Lesson.joinUrl | Role responses only | Added to a response after authorizing the exact lesson and role; excluded from solver input and logs. |
-| Dataset.datasetId + school date | Day key | Setup may create Days with runId = null for listed dates. Any other date gets its Day on first request. Create only missing rows so neither path can reset a lock. |
+| Dataset.datasetId + school date | Day key | Setup may create Days with runId = null for listed dates. Any other date gets its Day on the first valid save or plan start. Create only missing rows so neither path can reset a lock. |
 
 ### School calendar
 
-Every valid date is a school day. All four routes look up the requested date in the account’s dataset and, if no `Day` exists, create it with a conditional Put (`attribute_not_exists(PK)`; on a lost race, read the winner). Return 400 for a malformed date.
+Every valid date is a school day. GET treats a missing `Day` as open without creating it. A validated PUT or POST creates a missing day with a conditional Put (`attribute_not_exists(PK)`). On a lost race, read the winner. Return 400 for a malformed date.
 
 For any date, select children with `joinedOn ≤ date`. The set of distinct `householdId` values on those children defines the active households. Compute this set for the relevant date wherever the backend counts households, builds phones or verifies results.
 
@@ -128,7 +128,7 @@ Keep one current submission per household or teacher for the date. A PUT replace
 
 | Entity / record | Exact fields (name : type) | Meaning / relationship |
 | --- | --- | --- |
-| `Day` | `datasetId: ID; date: Date; runId: ID?` | runId is null until a run starts, then points to the latest run for the date. It is the input lock (saves need it null) and the visibility gate (results show only if that Run is PUBLISHED). |
+| `Day` | `datasetId: ID; date: Date; runId: ID?` | runId is null until a run starts, then points to the latest run for the date. It is the input lock (saves require null or a failed attempt) and the visibility gate (results show only if that Run is PUBLISHED). |
 | `Availability` | `householdId: ID; blockedSlots: Slot[]; updatedAt: Instant` | One per dataset/date/household. Row existence distinguishes a submitted empty list from no response. |
 | `Attendance` | `teacherId: ID; mark: PRESENT \| ABSENT; updatedAt: Instant` | One per dataset/date/teacher. No stored UNCONFIRMED mark. |
 | `AvailabilityRequest` | `blockedSlots: Slot[]` | Entire replacement list. Not stored. |
@@ -140,13 +140,13 @@ Keep one current submission per household or teacher for the date. A PUT replace
 | --- | --- | --- |
 | PUT availability.blockedSlots + Account.householdId | Availability.blockedSlots, householdId, updatedAt | Reject duplicate/invalid slots; [] confirms all free; ten slots blocks the full day. |
 | PUT attendance.mark + Account.teacherId | Attendance.mark, teacherId, updatedAt | PRESENT or ABSENT; no marking on another teacher's behalf. |
-| Day.runId | TransactWriteItems | ConditionCheck on the existing Day with runId equal to DynamoDB NULL, plus a Put of the caller’s Availability or Attendance item. Both actions succeed together or neither takes effect. |
+| Day.runId | TransactWriteItems | ConditionCheck on the existing Day with runId equal to DynamoDB NULL or the exact previously verified FAILED run ID, plus a Put of the caller’s Availability or Attendance item. Both actions succeed together or neither takes effect. |
 | Missing Availability | Phone free all day (DEFAULT) | No database write. Explicit [] means the same free slots but shows the parent confirmed. |
 | Missing Attendance | Official mark UNCONFIRMED; scheduled as present | No database write. ABSENT cancels every assigned lesson; PRESENT schedules normally. |
 
 ### Input lock
 
-There are no time windows. Parents and teachers may save at any hour while `Day.runId` is null. Starting a run, including a retry, closes input for that date. A save must either commit before run start and become part of the frozen inputs, or fail. After a conflict, read `Day` again and return 409 `WINDOW_CLOSED` if locked. After an uncertain PUT, refresh with GET and repeat only if still editable. Failed runs leave the inputs locked.
+There are no time windows. Parents and teachers may save at any hour while `Day.runId` is null or points to a FAILED attempt. Starting a run, including a retry, closes input for that date. A save must either commit before run start and become part of the frozen inputs, or fail. After a conflict, read `Day` again and return 409 `WINDOW_CLOSED` if locked. After an uncertain PUT, refresh with GET and repeat only if still editable. FAILED is terminal, so checking that the pointer still matches that attempt prevents late saves from crossing a retry.
 
 ### Demo clock
 
@@ -156,7 +156,7 @@ Use this clock for dates, application timestamps and run deadlines. Keep the off
 
 ## Stage 3 Start the run and freeze inputs
 
-Allow one active run per dataset and date. The existing `Day.runId` both locks inputs and points to the latest attempt. Keeping the inputs unchanged avoids copying them.
+Allow one active run per dataset and date. The latest attempt locks inputs while RUNNING and after publication. A failure reopens them for corrections.
 
 ### Run records
 
@@ -171,14 +171,14 @@ Allow one active run per dataset and date. The existing `Day.runId` both locks i
 | --- | --- | --- |
 | POST /runs, coordinator, Day, service time | Run RUNNING and Day.runId | Create the Run and update Day in one transaction. Invoke runWorker asynchronously after commit and return 202 on acceptance. |
 | GET day or POST /runs with RUNNING and now ≥ expiresAt | Run.state = FAILED | Conditionally set failureReason = EXPIRED and finishedAt = now if still RUNNING and expired. Re-read if the condition loses a race. Keep Day.runId set. |
-| Days partition, newest first, before date; each Day's Run | Run.priorPublishedRuns | Skip days with no run or a non-PUBLISHED run; follow pages until four. Kept on Run for debugging even though closed days always give the same answer. |
+| Days partition, newest first, before date; each Day's Run | Run.priorPublishedRuns | Skip days with no run or a non-PUBLISHED run; follow pages until four. Keep these references fixed across retries even if another day publishes later. |
 | startedAt | Run.expiresAt | startedAt + 14 minutes, inside the worker's 15-minute Lambda limit. The worker keeps 60 seconds of it for checking, saving and publishing. |
-| Previous FAILED run on same date | New Run | Retry uses the same frozen inputs and the same prior published days; new unique runId. |
+| Previous FAILED run on same date | New Run | Retry uses the latest saved inputs and the same prior published days; new unique runId. |
 
 ### Atomic start and retry
 
 1. Read the existing `Day` and its current `Run` consistently. Apply [expiry recovery](#expiry-recovery-on-get-and-post) before deciding whether another attempt is allowed.
-2. For a first attempt, select up to four [earlier published runs](#stage-7-derive-fairness-history). On retry, copy the failed attempt’s `priorPublishedRuns`. Reuse the same frozen daily inputs.
+2. For a first attempt, select up to four [earlier published runs](#stage-7-derive-fairness-history). On retry, copy the failed attempt’s `priorPublishedRuns`. Freeze the latest answers on each start.
 3. Create a fresh UUID for the attempt. Initialize `state = RUNNING`, `workerId = null`, `finishedAt = null`, `failureReason = null`, `placements = []` and `totals = null`. Set the dataset, date, timestamps and prior references as specified above.
 4. Use one `TransactWriteItems` call. Put the unique new Run and update the existing Day only if its pointer still matches the value read, including null on first use. For a retry, include a `ConditionCheck` that the exact previous Run is `FAILED`.
 5. On conflict, read the current state again. Invoke the worker only after a committed start. For an uncertain POST response, the app reads GET day. Keep each attempt’s results under its own run ID.
@@ -369,7 +369,7 @@ After mapping the solver fields, the stored counts must satisfy `required = offe
 
 | Source fields | Destination fields | Mapping / rule |
 | --- | --- | --- |
-| Account.householdId + active Child rows + Availability | ParentDay.children / phone | Own active children only. Availability is editable for an active household while Day.runId is null. |
+| Account.householdId + active Child rows + Availability | ParentDay.children / phone | Own active children only. Availability is editable for an active household when the phase is OPEN. |
 | Own HouseholdResult.outcomes + Run.placements + Lesson.joinUrl | ParentDay.lessons | Join childId/lessonId; every active lesson gets its link, even BLOCKED/CLASH. Cancelled → no link. |
 | Account.teacherId + Attendance + own Lessons + Run.placements | TeacherDay | Own mark and lessons only. |
 | Inputs + roster + published Run | CoordinatorDay | Count active households and their submitted rows, including explicit empty lists. Include official teacher marks. Include teacher names when available. Only PUBLISHED supplies totals. |
@@ -383,7 +383,7 @@ Resolve expiry first. Evaluate the following rows in order. The phase is indepen
 | --- | --- |
 | PUBLISHED · current Run published | Return the checked result for the caller’s role. |
 | GENERATING · unexpired RUNNING attempt | Return the current run status, totals null, and empty lessons and timetable. Poll GET day. |
-| OPEN · all other cases | Return empty lessons and timetable with null totals. A failed attempt keeps inputs locked. |
+| OPEN · all other cases | Return empty lessons and timetable with null totals. A failed attempt reopens answers. |
 
 Never log tokens, names, URLs, availability or full solver input or output. An offer records suggested access. It does not establish actual classroom attendance.
 
@@ -403,7 +403,7 @@ Use strongly consistent reads. Read each candidate Day’s Run when a pointer ex
 
 ## API and run worker
 
-All four routes require HTTPS and a Cognito access token. Verify the token, resolve the account, enforce the role and derive the dataset and ownership from that account. The path contains an Asia/Kolkata school date. PUT accepts JSON. POST takes no body. The app polls the same GET route for the latest attempt.
+All four routes require HTTPS and a Cognito access token. Verify the token, resolve the account, enforce the role and derive the dataset and ownership from that account. The path contains an Asia/Kolkata school date. PUT accepts JSON. POST takes no body. While visible, the app checks the selected date every minute while open and every three seconds during generation. Polling stops after publication.
 
 | Method + route | Role | Request | Success |
 | --- | --- | --- | --- |
@@ -414,19 +414,19 @@ All four routes require HTTPS and a Cognito access token. Verify the token, reso
 
 ### GET day flow
 
-1. Verify the token, resolve Account and read the Day, creating it if missing. Use strong reads for Day, Run and published household results.
+1. Verify the token, resolve Account and read the Day. Treat a missing Day as open. Use strong reads for Day, Run and published household results.
 2. If the current run has expired, apply [expiry recovery](#expiry-recovery-on-get-and-post). Derive the [day phase](#get-day-phases) from the refreshed state.
 3. Build the role view. Parents see their active children and phone, teachers see their attendance and lessons, and coordinators see counts and marks. Add the timetable only once published. Missing required published data is an integrity error.
 
 ### Submission flow for PUT
 
-1. Verify the token, role, Day (created if missing) and body. For availability, require at least one active child in the caller’s household.
+1. Verify the token, role and body. For availability, check the cached immutable roster for an active child in the caller’s household. Then read or create the Day.
 2. Use the [Day check and input Put transaction](#stage-2-daily-inputs). A locked Day rejects both types of save.
 3. Return the saved value and editable state. Refresh with GET after an uncertain response.
 
 ### Run start in the API handler
 
-1. Verify the coordinator and school date. Apply [expiry recovery](#expiry-recovery-on-get-and-post).
+1. Verify the coordinator and school date. Read or create the Day. Apply [expiry recovery](#expiry-recovery-on-get-and-post).
 2. Return 409 ALREADY_PUBLISHED for a publication or 409 RUN_ACTIVE for a live run. Otherwise the coordinator may [start or retry](#atomic-start-and-retry) at any time. The app asks for confirmation because starting locks responses for that date.
 3. After commit, invoke runWorker with `InvocationType = Event` and `{ datasetId, date, runId }`. Return 202 with the accepted RUNNING status. On a definite invocation failure, mark the unclaimed RUNNING attempt FAILED with STAGING_FAILED and return 503. If delivery is uncertain, read the current state and let the claim or expiry resolve it.
 
@@ -520,8 +520,8 @@ Pass `LastEvaluatedKey` back as `ExclusiveStartKey` on each Query until no key r
 
 | Case | What happens |
 | --- | --- |
-| Clean failure | The worker marks its RUNNING attempt FAILED with a short reason. Retry with a new runId, the same frozen inputs and the same prior publications. |
-| Worker crash or Lambda timeout | The next GET or POST at or after expiry conditionally records FAILED with reason EXPIRED. Earlier partial results stay invisible. GET returns OPEN with inputs still locked. |
+| Clean failure | The worker marks its RUNNING attempt FAILED with a short reason. Retry with a new runId, the latest saved inputs and the same prior publications. |
+| Worker crash or Lambda timeout | The next GET or POST at or after expiry conditionally records FAILED with reason EXPIRED. Earlier partial results stay invisible. GET returns OPEN with editable answers for eligible users. |
 | Worker never starts | On definite invocation failure, fail the unclaimed run with STAGING_FAILED. A crash between commit and invocation, or a lost event, is resolved by expiry on GET or POST. |
 | Duplicate worker delivery | Even if two workers read RUNNING at once, only one can set workerId from null. The other exits before solving or staging. |
 | Lost POST reply | Refresh the day. Poll while GENERATING and stop on PUBLISHED. In OPEN, check runStatus before starting or retrying. |
@@ -556,14 +556,14 @@ If siblings share the selected section lesson, credit both children. If S01 is b
 | Adapter result | Run.placements contains every lesson with cancelled ones at null slot; Household Results hold every active child's outcomes; Run.totals equals the mapped six counts. |
 | Access floor | With accessLossBps 100: floor = Amax − (required × 100) // 10000; final offered ≥ floor. |
 | No input windows | Parents and teachers save at any hour, including late on the date itself, until a run starts. Coordinator starts at any time. |
-| Calendar and demo clock | Any valid date opens as a school day exactly once, even under a race. Both handlers must agree on the clock offset. Zero offset restores real time. |
+| Calendar and demo clock | GET leaves an unseeded date unpersisted. Concurrent first writes create one Day. Both handlers must agree on the clock offset. Zero offset restores real time. |
 | Save vs start race | Compete a save against run creation. Either the save commits before the lock and enters the frozen inputs, or it fails. No orphan Run or pointer is possible. |
 | Missing/explicit values | Missing and explicit [] both free, confirmed differs. Missing teacher UNCONFIRMED, scheduled as present. |
 | Absent specialist | One absence in the fully enrolled fixture cancels five lessons and removes 150 child opportunities. Cancelled lessons appear in Run.placements with null slot. |
 | Phone and same-section siblings | Two credits for one shared selected lesson; full-day blocked gets no access or clashes. |
 | Teacher constraints and lunch | S04, S05, S06, S07 allowed (lunch breaks the run); reject S03–S05 or S06–S08. No lunch slot. |
 | Async run | POST returns 202 RUNNING. Race two invocations before either has claimed the run. Exactly one obtains workerId and solves. The other writes nothing. |
-| Frozen inputs and retries | Inputs unchanged after start; retry uses the same inputs and prior published runs with a new runId. |
+| Frozen inputs and retries | Inputs stay locked during a run and after publication. Retry freezes the latest answers with the same prior published runs and a new runId. |
 | Concurrent POST / lost response | One active run (409 RUN_ACTIVE); refresh with GET day for an uncertain result; no start after publication. |
 | Checker | Missing checker, failing report, digest mismatch or totals mismatch → FAILED VALIDATION_FAILED; nothing published. |
 | Timeout / crash / partial save | Exercise GET and POST independently at expiry, including an unclaimed attempt and a crash after partial saves. Expect FAILED with EXPIRED once recovered. No partial results enter views or history. |

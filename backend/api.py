@@ -85,34 +85,29 @@ def body_for(event, route):
     raise Problem("INVALID_INPUT")
 
 
-def calendar(store, dataset, day):
-    # Every date is a school day: its record is made the first time anyone opens it.
-    return store.day(dataset, day) or store.open_day(dataset, day)
-
-
 def latest(store, dataset, day, pointer):
-    run = store.run(dataset, day, pointer["runId"]) if pointer["runId"] is not None else None
+    run = store.run(dataset, day, pointer["runId"]) if pointer and pointer["runId"] is not None else None
     current = now()
     if run and run["state"] == "RUNNING" and instant(current) >= run["expiresAt"]:
         store.expire(run, instant(current))
         # Re-read: our expiry, a publication that committed first, or a newer run.
-        run = store.run(dataset, day, calendar(store, dataset, day)["runId"])
+        run = store.run(dataset, day, store.day(dataset, day)["runId"])
     return run
 
 
-def check_open(pointer):
-    # Answers stay open at any hour until the coordinator starts a plan.
-    if pointer["runId"] is not None:
+def check_open(store, dataset, day, pointer):
+    run_id = pointer["runId"]
+    if run_id is not None and store.run(dataset, day, run_id)["state"] != "FAILED":
         raise Problem("WINDOW_CLOSED")
+    return run_id
 
 
-def save(store, account, day, pointer, body):
+def save(store, account, day, body):
     dataset, role = account["datasetId"], account["role"]
-    check_open(pointer)
     if role == "PARENT":
         home = account["householdId"]
         if not any(c["householdId"] == home and c["joinedOn"] <= day
-                   for _, c in store.query("CONFIG#" + dataset, "CHILD#")):
+                   for c in store.config(dataset)["CHILD"]):
             raise Problem("FORBIDDEN")
         sk, row = "PHONE#" + home, dict(body, householdId=home)
     else:
@@ -121,11 +116,13 @@ def save(store, account, day, pointer, body):
         if not record or record["teacherId"] != teacher:
             raise Problem("FORBIDDEN")
         sk, row = "MARK#" + teacher, dict(body, teacherId=teacher)
+    pointer = store.day(dataset, day) or store.open_day(dataset, day)
+    failed_run = check_open(store, dataset, day, pointer)
     row["updatedAt"] = instant(now())
     try:
-        store.save(dataset, day, sk, row)
+        store.save(dataset, day, sk, row, failed_run=failed_run)
     except Conflict:
-        check_open(calendar(store, dataset, day))
+        check_open(store, dataset, day, store.day(dataset, day))
         raise Problem("TEMPORARY_FAILURE")
     return phone(row, True) if role == "PARENT" else teacher_mark(row["mark"], True)
 
@@ -163,7 +160,7 @@ def start(store, dataset, day, previous):
     try:
         store.start(run, previous["runId"] if previous else None)
     except Conflict:
-        latest_run = latest(store, dataset, day, calendar(store, dataset, day))
+        latest_run = latest(store, dataset, day, store.day(dataset, day))
         can_start(latest_run)
         raise Problem("TEMPORARY_FAILURE", latest_run["runId"] if latest_run else None)
     invoke(store, run)
@@ -182,10 +179,12 @@ def api(event, context):
         day = (event.get("pathParameters") or {}).get("date")
         if not valid_date(day):
             raise Problem("INVALID_INPUT")
-        pointer = calendar(store, dataset, day)
         body = body_for(event, route)
         if route in (PHONE, MARK):
-            return reply(200, save(store, account, day, pointer, body))
+            return reply(200, save(store, account, day, body))
+        pointer = store.day(dataset, day)
+        if route == START and not pointer:
+            pointer = store.open_day(dataset, day)
         run = latest(store, dataset, day, pointer)
         if route == START:
             return reply(202, start(store, dataset, day, run))

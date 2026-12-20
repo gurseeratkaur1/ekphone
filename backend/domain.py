@@ -4,9 +4,7 @@ import os
 import re
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
-from zoneinfo import ZoneInfo
 
-IST = ZoneInfo("Asia/Kolkata")
 OFFSET = timedelta(seconds=int(os.getenv("DEMO_OFFSET_SECONDS", "0")))
 RESERVE_MS = 60_000
 SOLVER_MAX_BUDGET_MS = 60_000

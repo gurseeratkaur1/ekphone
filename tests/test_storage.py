@@ -125,8 +125,8 @@ def only_new(home):
     answer = {"householdId": home, "blockedSlots": [], "updatedAt": STAMP}
     return {"ClientRequestToken": ANY, "TransactItems": [
         {"ConditionCheck": {"TableName": "table", "Key": pack({"PK": f"DAYS#{DATASET}", "SK": DAY}),
-                            "ConditionExpression": "attribute_exists(PK) AND runId = :empty",
-                            "ExpressionAttributeValues": pack({":empty": None})}},
+                            "ConditionExpression": "attribute_exists(PK) AND runId = :expected",
+                            "ExpressionAttributeValues": pack({":expected": None})}},
         {"Put": {"TableName": "table", "ConditionExpression": "attribute_not_exists(PK)",
                  "Item": row(f"INPUT#{DATASET}#{DAY}", "PHONE#" + home, **answer)}}]}
 
@@ -188,6 +188,9 @@ def _account(role, home=None, teacher=None):
 @pytest.fixture
 def server(db, monkeypatch):
     s, reader, writer = db
+    monkeypatch.setitem(storage._CONFIG, DATASET, {
+        "CHILD": [dict(childId="c1", displayName="A", sectionId="1A", householdId="H1", joinedOn="2026-01-01")],
+        "LESSON": [], "TEACHER": []})
     monkeypatch.setattr(api, "Store", lambda: s)
     monkeypatch.setattr(api, "now", lambda: EVENING)
     return reader, writer
@@ -197,10 +200,9 @@ def test_api_save_racing_a_run_start_reports_window_closed(server):
     reader, writer = server
     reader.add_response("get_item", _account("PARENT", home="H1"))
     reader.add_response("get_item", day_row())
-    reader.add_response("query", {"Items": [row(f"CONFIG#{DATASET}", "CHILD#c1", childId="c1",
-                                                householdId="H1", joinedOn="2026-01-01")]})
     writer.add_client_error("transact_write_items", **canceled())
     reader.add_response("get_item", day_row("r1"))
+    reader.add_response("get_item", {"Item": row(run_pk(DATASET, "r1"), "RUN", **RUN)})
     reply = api.api(_event(api.PHONE, body=json.dumps({"blockedSlots": ["S01"]})), None)
     assert reply["statusCode"] == 409 and json.loads(reply["body"])["code"] == "WINDOW_CLOSED"
 
@@ -228,18 +230,16 @@ def test_api_storage_failure_is_temporary(server):
 
 def test_any_date_opens_as_a_school_day(db):
     s, reader, writer = db
-    reader.add_response("get_item", {})
     writer.add_response("put_item", {}, {"TableName": "table", "Item": day_row()["Item"],
                                          "ConditionExpression": "attribute_not_exists(PK)"})
-    assert api.calendar(s, DATASET, DAY) == {"datasetId": DATASET, "date": DAY, "runId": None}
+    assert s.open_day(DATASET, DAY) == {"datasetId": DATASET, "date": DAY, "runId": None}
 
 
 def test_opening_a_day_twice_keeps_the_first_record(db):
     s, reader, writer = db
-    reader.add_response("get_item", {})
     writer.add_client_error("put_item", "ConditionalCheckFailedException")
     reader.add_response("get_item", day_row("r1"))
-    assert api.calendar(s, DATASET, DAY)["runId"] == "r1"
+    assert s.open_day(DATASET, DAY)["runId"] == "r1"
 
 
 def test_parent_can_answer_late_on_the_day_itself(server, monkeypatch):
@@ -247,9 +247,52 @@ def test_parent_can_answer_late_on_the_day_itself(server, monkeypatch):
     monkeypatch.setattr(api, "now", lambda: datetime(2026, 12, 21, 17, 0, tzinfo=timezone.utc))  # 22:30 IST
     reader.add_response("get_item", _account("PARENT", home="H1"))
     reader.add_response("get_item", day_row())
-    reader.add_response("query", {"Items": [row(f"CONFIG#{DATASET}", "CHILD#c1", childId="c1",
-                                                householdId="H1", joinedOn="2026-01-01")]})
     writer.add_response("transact_write_items", {})
     reply = api.api(_event(api.PHONE, body=json.dumps({"blockedSlots": ["S01"]})), None)
     assert reply["statusCode"] == 200
     assert json.loads(reply["body"]) == {"blockedSlots": ["S01"], "confirmed": True, "editable": True}
+
+
+def test_view_unseeded_date_does_not_write(server):
+    reader, _ = server
+    reader.add_response("get_item", _account("PARENT", home="H1"))
+    reader.add_response("get_item", {})
+    reader.add_response("get_item", {})
+    reply = api.api(_event(api.GET), None)
+    assert reply["statusCode"] == 200 and json.loads(reply["body"])["data"]["phone"]["editable"]
+
+
+def test_invalid_or_ineligible_answer_does_not_open_day(server):
+    reader, _ = server
+    reader.add_response("get_item", _account("PARENT", home="H1"))
+    assert api.api(_event(api.PHONE, "{}"), None)["statusCode"] == 400
+    reader.add_response("get_item", _account("PARENT", home="H2"))
+    assert api.api(_event(api.PHONE, '{"blockedSlots":[]}'), None)["statusCode"] == 403
+
+
+@pytest.mark.parametrize("retry", [False, True])
+def test_edit_failed_day_checks_pointer_against_retry(server, retry):
+    reader, writer = server
+    reader.add_response("get_item", _account("PARENT", home="H1"))
+    reader.add_response("get_item", day_row("r1"))
+    reader.add_response("get_item", {"Item": row(run_pk(DATASET, "r1"), "RUN", **dict(RUN, state="FAILED"))})
+    check = only_new("H1")["TransactItems"][0]
+    check["ConditionCheck"]["ExpressionAttributeValues"] = pack({":expected": "r1"})
+    params = {"ClientRequestToken": ANY, "TransactItems": [check, {"Put": ANY}]}
+    if retry:
+        writer.add_client_error("transact_write_items", expected_params=params, **canceled())
+        reader.add_response("get_item", day_row("r2"))
+        reader.add_response("get_item", {"Item": row(run_pk(DATASET, "r2"), "RUN", **dict(RUN, runId="r2"))})
+    else:
+        writer.add_response("transact_write_items", {}, params)
+    reply = api.api(_event(api.PHONE, '{"blockedSlots":[]}'), None)
+    assert reply["statusCode"] == (409 if retry else 200)
+
+
+def test_bad_demo_date_rejected_before_aws(db, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["demo.py", DATASET, "2026-02-30", "--stack", "test"])
+    monkeypatch.setattr(demo.boto3, "client", lambda *_: pytest.fail("unexpected AWS call"))
+    with pytest.raises(SystemExit, match="2"):
+        demo.main()
+    with pytest.raises(ValueError):
+        db[0].open_day(DATASET, "2026-02-30")

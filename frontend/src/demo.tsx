@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, RotateCcw, Smartphone } from "lucide-react";
 import { SLOTS, SUBJECT, type Subject } from "./api";
 import { Kid, Logo } from "./components/ui";
@@ -9,16 +9,12 @@ import "./demo.css";
 type Plan = { slots: Record<string, string>; offered: Record<string, string[]>; required: number; accessible: number };
 type Lesson = { lessonId: string; sectionId: string; originalSlot: string; subject: string };
 
-const cases = examples.cases as Record<string, Plan>;
+const cases: Record<keyof typeof examples.cases, Plan> = examples.cases;
 const history = examples.history as Record<string, string[]>[];
 const kids = examples.children.filter(c => c.householdId === "H1");
 const lessons: Lesson[] = examples.lessons;
 const label = (s: string) => SUBJECT[s as Subject];
 const clockOf = (slot: string) => SLOTS.find(([id]) => id === slot)?.[1] ?? slot;
-const meera = kids.find(c => c.displayName === "Meera")!;
-const meeraTurns = lessons.filter(l => l.sectionId === meera.sectionId && (l.subject === "HINDI" || l.subject === "ENGLISH"))
-  .map(l => l.lessonId);
-
 const tabs = ["One phone", "Make room", "Remember yesterday", "The phone is away", "A teacher is absent"];
 const titles = ["Three siblings. One phone.", "Same phone. Six more lessons.", "Ten lessons. Who gets to join?",
   "What if Mum needs the phone?", "What if the Maths teacher is absent?"];
@@ -58,13 +54,14 @@ function History({ plan, title }: { plan: Plan; title: string }) {
 export default function Demo() {
   const [intro, setIntro] = useState(() => new URLSearchParams(location.search).has("intro"));
   const [scene, setScene] = useState(0);
-  const [useHistory, setUseHistory] = useState(false);
-  const [calls, setCalls] = useState(false);
-  const [absent, setAbsent] = useState(false);
+  const [enabled, setEnabled] = useState(false);
+  const currentTab = useRef<HTMLButtonElement>(null);
   const [clean, setClean] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [compare, setCompare] = useState(false);
-  const [showPlan, setShowPlan] = useState(true);
+  useEffect(() => {
+    currentTab.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [scene]);
 
   useEffect(() => {
     if (!intro) return;
@@ -72,11 +69,13 @@ export default function Demo() {
     return () => clearTimeout(timer);
   }, [intro]);
 
-  const plan = cases[[calls, false, false, absent, useHistory].map(Number).join("")];
-  const noCalls = cases[[false, false, false, absent, useHistory].map(Number).join("")];
+  const calls = scene === 3 && enabled;
+  const absent = scene === 4 && enabled;
+  const plan = calls ? cases.calls : absent ? cases.absent
+    : scene === 2 && !enabled ? cases.withoutHistory : cases.withHistory;
   const active = lessons.filter(l => plan.slots[l.lessonId]);
-  const away = calls ? examples.busy.H1 : [];
-  const original = scene === 0 || !showPlan;
+  const away = calls ? examples.calls : [];
+  const original = scene === 0 || (scene === 1 && !enabled);
   const slotOf: Record<string, string> = Object.fromEntries(active.map(l => [l.lessonId, original ? l.originalSlot : plan.slots[l.lessonId]]));
   const usualCount = SLOTS.filter(([id]) => !away.includes(id) && active.some(l => l.originalSlot === id)).length;
   // In the usual timetable one class per free period can use the phone.
@@ -84,19 +83,16 @@ export default function Demo() {
   const joined = original ? usual : plan.offered.H1;
 
   function go(next: number) {
-    const n = Math.max(0, Math.min(4, next));
-    setScene(n);
+    if (next < 0 || next >= tabs.length) return;
+    setScene(next);
     setSelected(null);
     setCompare(false);
-    setShowPlan(true);
-    setUseHistory(n > 0 && n !== 2);
-    setCalls(false);
-    setAbsent(false);
+    setEnabled(next === 1);
   }
 
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.target instanceof HTMLInputElement) return;
       if (e.key === "ArrowRight") go(scene + 1);
       if (e.key === "ArrowLeft") go(scene - 1);
       if (e.key.toLowerCase() === "h") setClean(c => !c);
@@ -106,15 +102,14 @@ export default function Demo() {
     return () => window.removeEventListener("keydown", keys);
   }, [scene]);
 
-  const toggles = [
+  const toggle = [
     null,
-    [showPlan, () => setShowPlan(v => !v), showPlan ? "✓ EkPhone plan" : "Original timetable"],
-    [useHistory, () => setUseHistory(v => !v), useHistory ? "✓ Use earlier clashes" : "Use earlier clashes"],
-    [calls, () => setCalls(v => !v), calls ? "Phone away for work" : "Add work calls"],
-    [absent, () => setAbsent(v => !v), absent ? "Maths teacher absent" : "Mark teacher absent"],
-  ] as const;
-  const toggle = toggles[scene];
-  const picked = lessons.find(l => l.lessonId === selected);
+    enabled ? "✓ EkPhone plan" : "Original timetable",
+    enabled ? "✓ Use earlier clashes" : "Use earlier clashes",
+    calls ? "Phone away for work" : "Add work calls",
+    absent ? "Maths teacher absent" : "Mark teacher absent",
+  ][scene];
+  const picked = active.find(l => l.lessonId === selected);
 
   return <div className={"vd-app" + (clean ? " vd-clean" : "")}>
     {intro && <div className="vd-intro" aria-label="EkPhone opening">
@@ -130,7 +125,7 @@ export default function Demo() {
       {!clean && <nav className="vd-scenes-wrap" aria-label="Story scenes">
       <div className="tabs vd-scenes">{tabs.map((name, i) =>
         <button key={name} onClick={() => go(i)} aria-current={scene === i ? "step" : undefined}
-          ref={el => { if (el && scene === i) el.scrollIntoView({ block: "nearest", inline: "nearest" }); }}>{name}</button>)}</div>
+          ref={scene === i ? currentTab : null}>{name}</button>)}</div>
       </nav>}
     </header>
     <main className="vd-main">
@@ -148,8 +143,8 @@ export default function Demo() {
             <p className="vd-rule"><Smartphone />One phone · one class at a time</p>
           </div>
         </div>
-        {toggle && <button className="secondary vd-toggle" aria-pressed={toggle[0]} onClick={toggle[1]}>
-          {toggle[2]}<span className="vd-switch" />
+        {toggle && <button className="secondary vd-toggle" aria-pressed={enabled} onClick={() => { setSelected(null); setEnabled(!enabled); }}>
+          {toggle}<span className="vd-switch" />
         </button>}
         {scene === 2 && <button className="secondary vd-compare" onClick={() => setCompare(v => !v)}>{compare ? "Show selected plan" : "Compare both results"}</button>}
         </div>
@@ -173,9 +168,9 @@ export default function Demo() {
             const col = SLOTS.findIndex(([id]) => id === slot);
             const missed = !joined.includes(l.lessonId);
             const moved = scene === 1 && !original && plan.slots[l.lessonId] !== l.originalSlot;
-            const turn = scene === 2 && meeraTurns.includes(l.lessonId);
+            const turn = scene === 2 && cases.withoutHistory.offered.H1.includes(l.lessonId) !== cases.withHistory.offered.H1.includes(l.lessonId);
             const tag = moved ? `From ${clockOf(l.originalSlot)}`
-              : turn && useHistory ? (l.subject === "HINDI" ? "Her turn" : `Now ${clockOf(plan.slots[l.lessonId])}`) : null;
+              : turn && enabled && !missed ? "New turn" : null;
             const classes = ["vd-lesson", !original && missed && "vd-missed", (moved || turn) && "vd-marked", tag && "vd-tagged",
               scene === 2 && !turn && "vd-dim", selected === l.lessonId && "vd-selected"].filter(Boolean).join(" ");
             return <button key={l.lessonId} data-subject={l.subject} className={classes}
@@ -192,7 +187,7 @@ export default function Demo() {
       {scene === 0 && <div className="vd-caption"><b>Three classes at nine.</b> One phone means one child can join. Two miss a turn.</div>}
       {scene === 1 && <>
         <div className="vd-caption">
-          <b>{showPlan ? "Six classes moved. Six additional lessons." : "Twelve lessons compete for four phone turns."}</b> Every move keeps the teacher and class together.
+          <b>{enabled ? "Six classes moved. Six additional lessons." : "Twelve lessons compete for four phone turns."}</b> Every move keeps the teacher and class together.
         </div>
         <div className="vd-constraints">{rules.map(r => <div key={r}><Check /><span>{r}</span></div>)}</div>
       </>}
@@ -203,8 +198,8 @@ export default function Demo() {
       </div>}
       {scene === 2 && <div className="vd-history-area">
         <div className="vd-history-wrap" aria-live="polite">{compare
-          ? <><History plan={cases["00000"]} title="Without history" /><History plan={cases["00001"]} title="With history" /></>
-          : <History plan={plan} title={useHistory ? "With history · a fairer turn" : "Without history · Meera misses again"} />}
+          ? <><History plan={cases.withoutHistory} title="Without history" /><History plan={cases.withHistory} title="With history" /></>
+          : <History plan={plan} title={enabled ? "With history" : "Without history"} />}
         </div>
         <div className="vd-history-footer">
           <p>Only earlier sibling clashes create priority. A busy phone or a cancelled lesson does not.</p>
@@ -214,7 +209,7 @@ export default function Demo() {
       {scene === 3 && <div className="vd-caption">
         <b>{calls ? "Eight free periods. Eight lessons the siblings can join." : "Ten free periods. Ten lessons the siblings can join."}</b>{" "}
         {calls ? "10:30 and 14:45 are reserved for work calls." : "Add the work calls to see the timetable change."}{" "}
-        <span>Without calls {noCalls.offered.H1.length}/{active.length}</span>
+        <span>Without calls {cases.withHistory.offered.H1.length}/{active.length}</span>
       </div>}
       {scene === 4 && <div className="vd-caption">
         <b>{absent ? "Three Maths classes cancelled across the school." : "All teachers present."}</b>{" "}

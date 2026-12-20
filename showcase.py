@@ -1,5 +1,4 @@
 """Build the public three-family walkthrough from checked, synthetic plans."""
-from itertools import product
 import json
 from pathlib import Path
 from uuid import UUID
@@ -11,8 +10,7 @@ from scheduling_engine.wire import wire_dict
 
 ROOT = Path(__file__).parent
 TARGET = ROOT / "frontend/src/showcase.json"
-# A parent's work calls, a shared school run and a lunch delivery.
-BUSY = {"H1": ["S03", "S08"], "H2": ["S01"], "H3": ["S05"]}
+CALLS = ["S03", "S08"]
 
 
 def example_school():
@@ -48,29 +46,23 @@ def plan(school, number, day, phones, absent, history):
 
 def generate():
     school = example_school()
-    free = {h: [] for h in BUSY}
+    free = {h["householdId"]: [] for h in school["HOUSEHOLD"]}
     first, day1 = plan(school, 1, "2026-12-18", free, False, [])
     _, day2 = plan(school, 2, "2026-12-19", free, False, [day1])
-    cases = {}
-    for number, flags in enumerate(product([False, True], repeat=5), 3):
-        *busy, absent, remember = flags
-        phones = {h: BUSY[h] if on else [] for h, on in zip(BUSY, busy)}
-        key = "".join(str(int(on)) for on in flags)
-        if key == "00000":
-            # Use the identical first-day tie break when replaying without history.
-            cases[key] = first
-        else:
-            cases[key], _ = plan(school, number, "2026-12-20", phones, absent,
-                                 [day2, day1] if remember else [])
+    history = [day2, day1]
+    usual, _ = plan(school, 3, "2026-12-20", free, False, history)
+    calls, _ = plan(school, 4, "2026-12-20", dict(free, H1=CALLS), False, history)
+    absent, _ = plan(school, 5, "2026-12-20", free, True, history)
     return {
         "children": [{k: c[k] for k in ("childId", "displayName", "sectionId", "householdId")}
                      for c in school["CHILD"]],
         "lessons": [{k: l[k] for k in ("lessonId", "sectionId", "originalSlot", "subject")}
                     for l in school["LESSON"]],
-        "busy": BUSY,
+        "calls": CALLS,
         "history": [{cid: [s for s, result in c["outcomes"].items() if result == "CLASH"]
                      for cid, c in day["children"].items()} for day in (day1, day2)],
-        "cases": cases,
+        # Replay day one without history so an arbitrary tie cannot change the comparison.
+        "cases": {"withoutHistory": first, "withHistory": usual, "calls": calls, "absent": absent},
     }
 
 

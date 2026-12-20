@@ -59,12 +59,12 @@ function Time({ slot }: { slot: string }) {
   return <span className="t">{slotClock(slot)}<small>{period(slotTime(slot))}</small></span>;
 }
 
-function Row({ e, end, note, children }: { e: Entry; end?: boolean; note?: string; children?: ReactNode }) {
+function Row({ e, end, children }: { e: Entry; end?: boolean; children?: ReactNode }) {
   const together = e.who.length > 1 ? ` · ${t("together")}` : "";
   return <li className={end ? "done" : undefined}>
     {e.slotId && <Time slot={e.slotId} />}
     <Kid name={e.who[0].name} color={e.who[0].color} />
-    <div className="what"><b>{subject(e.subject)}</b><span>{names(e.who)} · {e.sectionId}{together}{note && ` · ${note}`}</span></div>
+    <div className="what"><b>{subject(e.subject)}</b><span>{names(e.who)} · {e.sectionId}{together}</span></div>
     {children}
   </li>;
 }
