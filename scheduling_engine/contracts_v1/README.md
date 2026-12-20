@@ -35,7 +35,9 @@ The command reads a file or standard input. It prints a single JSON object on su
 
 ## Backend · Freeze a request and solve
 
-The [compact example](backend_sample.input.json) uses the backend’s 60,000 ms budget. The worker reserves another 60 seconds of the run lifetime for checking and publication. See [solver timing](../README.md#what-the-result-means) for the shorter first-day case. Budget limits apply to optimization. Allow extra time for request processing and validation.
+The [compact example](backend_sample.input.json) uses the backend’s 60,000 ms budget. New runs expire three minutes after start. The worker subtracts 60 seconds from the remaining run lifetime for checking and publication before capping the solve budget. Within that budget the search reserves 5% up to three seconds for shutdown and recounting. See [solver timing](../README.md#what-the-result-means) for the shorter first-day case. Budget limits apply to optimization. Allow extra time for request processing and validation.
+
+The [public walkthrough](../../showcase.py) also uses the extended format, with one worker and seed 1 for reproducible results. It recomputes the digest after selecting this policy.
 
 The following example builds an extended request from synthetic records. The backend uses the accepted run UUID and the frozen school data. Recompute the input digest after changing policy or data fields.
 

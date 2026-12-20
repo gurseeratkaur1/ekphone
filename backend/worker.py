@@ -11,7 +11,6 @@ FAILURES = {"TIMEOUT": "SOLVER_TIMEOUT", "INVALID": "INVALID_INPUT",
 
 
 def execute(store, run, worker, metrics):
-    # expiresAt <= startedAt + 14 min always falls inside the 15-minute Lambda limit.
     deadline = parse(run["expiresAt"])
 
     def remaining():

@@ -6,7 +6,8 @@ from uuid import UUID
 from backend import adapter, results
 from fixtures import build
 from scheduling_engine.exchange import solve
-from scheduling_engine.wire import wire_dict
+from scheduling_engine.subject_demo import demo_history
+from scheduling_engine.wire import input_digest, wire_dict
 
 ROOT = Path(__file__).parent
 TARGET = ROOT / "frontend/src/showcase.json"
@@ -31,8 +32,10 @@ def plan(school, number, day, phones, absent, history):
              for t in school["TEACHER"]}
     request = adapter.build_request(run, school["SETTINGS"], school["CHILD"], school["TEACHER"],
                                     school["LESSON"], phones, marks, history, 15_000)
+    request["policy"].update(workers=1, maxSpanMinutes=480)
+    request["inputDigest"] = input_digest(request)
     output = solve(request)
-    checked = adapter.validate(request, output)
+    adapter.validate(request, output)
     if not output.proven_optimal:
         raise ValueError("Only use proven results in the worked examples")
     placements, totals, rows = results.prepare(request, output)
@@ -41,18 +44,18 @@ def plan(school, number, day, phones, absent, history):
         "offered": {home: [o["lessonId"] for o in row["outcomes"] if o["outcome"] == "OFFERED"]
                     for home, row in rows.items()},
         "required": totals["required"], "accessible": totals["offered"], "moved": totals["movedLessons"],
-    }, wire_dict(checked)
+    }
 
 
 def generate():
     school = example_school()
     free = {h["householdId"]: [] for h in school["HOUSEHOLD"]}
-    first, day1 = plan(school, 1, "2026-12-18", free, False, [])
-    _, day2 = plan(school, 2, "2026-12-19", free, False, [day1])
-    history = [day2, day1]
-    usual, _ = plan(school, 3, "2026-12-20", free, False, history)
-    calls, _ = plan(school, 4, "2026-12-20", dict(free, H1=CALLS), False, history)
-    absent, _ = plan(school, 5, "2026-12-20", free, True, history)
+    history = [dict(wire_dict(row), date=date) for row, date in
+               zip(demo_history()[:2], ("2026-12-19", "2026-12-18"))]
+    first = plan(school, 1, "2026-12-20", free, False, [])
+    usual = plan(school, 3, "2026-12-20", free, False, history)
+    calls = plan(school, 4, "2026-12-20", dict(free, H1=CALLS), False, history)
+    absent = plan(school, 5, "2026-12-20", free, True, history)
     return {
         "children": [{k: c[k] for k in ("childId", "displayName", "sectionId", "householdId")}
                      for c in school["CHILD"]],
@@ -60,8 +63,7 @@ def generate():
                     for l in school["LESSON"]],
         "calls": CALLS,
         "history": [{cid: [s for s, result in c["outcomes"].items() if result == "CLASH"]
-                     for cid, c in day["children"].items()} for day in (day1, day2)],
-        # Replay day one without history so an arbitrary tie cannot change the comparison.
+                     for cid, c in day["children"].items()} for day in reversed(history)],
         "cases": {"withoutHistory": first, "withHistory": usual, "calls": calls, "absent": absent},
     }
 

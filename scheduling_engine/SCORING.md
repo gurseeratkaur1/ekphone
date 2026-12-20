@@ -25,6 +25,8 @@ Calculate each child's prior required, suggested and available counts separately
 
 Each stage is either **OPTIMAL** (proven best) or **FEASIBLE** (a valid answer found in time, but not proven best). Once one stage is only FEASIBLE, every later stage is also marked FEASIBLE, because it was solved with that earlier value locked in. A FEASIBLE timetable can still be checked and published. If the solver finds no complete timetable in time, or the input is invalid, it returns no timetable. Timing fields can differ between runs.
 
+Search reserves 5% of the budget up to three seconds for shutdown and recounting. A complete assignment carried into a later stage must satisfy all earlier locked values. If that stage ends without proving its optimum, report the achieved value as FEASIBLE. A partial assignment or an expired hard budget cannot produce a publishable plan.
+
 If ACCESS itself is not proven, the solver keeps the best access it found and does not trade any of it away for fairness.
 
 ## Integer formulas for the checker

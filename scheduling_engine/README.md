@@ -24,6 +24,10 @@ A timetable is `OPTIMAL` if the solver proved all five stage values. A `FEASIBLE
 
 All stages share one budget. The worker normally allows 60 seconds with six solver threads. It allows 15 seconds when there are no prior publications in the request, no absences and no blocked slots. Direct calls to `solve_fair` default to 60 seconds. The engine caps explicit budgets at 120 seconds. [Request formats](contracts_v1/README.md#two-request-formats) explain how validation handles larger values.
 
+The search leaves 5% of the effective budget, capped at three seconds, for shutdown and recounting. Initial hints get at most a quarter of the budget or 15 seconds, whichever is shorter. For requests with at least 40 lessons before cancellations, the solver spends up to two seconds verifying the ACCESS assignment against the full model before optional calendar search. Later stages can keep a complete assignment when search runs out of time. The hard deadline and independent checker still apply.
+
+The public [walkthrough generator](../showcase.py) uses one worker, seed 1 and two fixed synthetic history rows. Its regression test checks the exact JSON and the published sibling comparison. Live parallel runs can break ties differently.
+
 ## Run it
 
 Use Python 3.11 or newer. Run these from the repository root.

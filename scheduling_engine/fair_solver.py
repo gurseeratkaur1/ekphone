@@ -164,14 +164,14 @@ def solve_fair(day: DailyInputs, *, history: tuple[HistoryDay, ...], policy: Pol
     overall = started + min(budget_ms, 120_000) / 1000
     try:
         problem = AccessModel(day, placement_only=True,
-                              workers=policy.workers, hint_until=monotonic() + min(15, budget_ms * 0.00078)
+                              workers=policy.workers, hint_until=started + min(15, budget_ms * 0.00025)
                               if len(day.lessons) >= 40 else 0)
         prior = summarize(day, tuple(history))
     except (ValueError, AccessFailure) as exc:
         raise StageFailure("ACCESS", "INVALID", str(exc)) from exc
     model = problem.model
     # Allow time for worker shutdown and final validation.
-    shared_deadline = overall - min(1.0, budget_ms / 100000)
+    shared_deadline = overall - min(3.0, budget_ms / 20000)
     stages = []
     stage_started = started
     witness = None
@@ -293,6 +293,10 @@ def solve_fair(day: DailyInputs, *, history: tuple[HistoryDay, ...], policy: Pol
         model.add(problem.access == maximum)
     model.add(problem.access >= floor)
     model.add(problem.access <= maximum)
+    # Keep a full-model assignment before spending time on optional calendar search.
+    seed = None
+    if len(day.lessons) >= 40:
+        seed = _complete_hint(problem, min(shared_deadline, monotonic()+2))
     if decompose and stages[0].solver_status == "OPTIMAL":
         from .fair_hint import improve
         from .precompute import fairness_cache
@@ -305,9 +309,8 @@ def solve_fair(day: DailyInputs, *, history: tuple[HistoryDay, ...], policy: Pol
         witness = improve(problem, fairness, floor, policy.workers,
                           monotonic() + min(24, remaining*share))
         bound_until = min(deadline-0.5, monotonic()+min(7, (deadline-monotonic())*0.7))
-    seed = None
-    if witness is None and len(problem.tasks) >= 40:
-        seed = _complete_hint(problem, min(deadline, monotonic()+2))
+        if witness is not None and seed is not None and seed.value(fairness) < witness.value(fairness):
+            witness = seed
     best_fairness = run("FAIRNESS", fairness, seed=seed)
     model.add(fairness == best_fairness)
 

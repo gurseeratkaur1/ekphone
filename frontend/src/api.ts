@@ -1,6 +1,7 @@
 // The backend contract (DESIGN.md, "API"): four routes under /v1/days/{date}, a Cognito
 // access token as Bearer, and the role always comes from the server.
 
+import { fetchJson } from "./request";
 import { accountLabel } from "./names";
 
 export type Phase = "OPEN" | "GENERATING" | "PUBLISHED";
@@ -131,8 +132,7 @@ export async function finishSignIn(params: URLSearchParams) {
   const code = params.get("code");
   if (!code || !saved?.verifier || params.get("state") !== saved.state) throw new Error("Sign-in did not complete. Try again.");
   const body = new URLSearchParams({ grant_type: "authorization_code", client_id: CLIENT, code, redirect_uri: REDIRECT, code_verifier: saved.verifier });
-  const res = await fetch(`${DOMAIN}/oauth2/token`, { method: "POST", body });
-  const data = await res.json().catch(() => null);
+  const { res, data } = await fetchJson(`${DOMAIN}/oauth2/token`, { method: "POST", body });
   if (!res.ok || !data?.access_token) throw new Error("Sign-in did not complete. Try again.");
   const session = random();
   localStorage.setItem("ekphone.session", session);
@@ -156,14 +156,13 @@ async function call<T>(method: string, date: string, path = "", body?: unknown, 
     sessionStorage.removeItem(TOKEN);
     throw new ApiError(401, "UNAUTHENTICATED", "Sign in again.");
   }
-  const res = await fetch(`/v1/days/${date}${path}`, {
+  const { res, data } = await fetchJson(`/v1/days/${date}${path}`, {
     method,
     signal,
     cache: "no-store",
     headers: { Authorization: `Bearer ${bearer}`, ...(body ? { "Content-Type": "application/json" } : {}) },
     body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await res.json().catch(() => null);
+  }, method === "POST" ? 35_000 : 15_000);
   if (!res.ok || !data) {
     if (res.status === 401) sessionStorage.removeItem(TOKEN);
     throw new ApiError(res.status, data?.code ?? "UNKNOWN", data?.code ? data.message : "Couldn’t reach the school. Please try again.");

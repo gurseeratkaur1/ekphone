@@ -155,7 +155,7 @@ export function CoordinatorView({ day, live, disabled, submit, saving }: Actions
         <button className="secondary" onClick={() => setReview(false)}>{t("cancel")}</button>
         <button disabled={disabled} className="primary" onClick={() => {
           setReview(false);
-          submit(async () => ({ ...day, phase: "GENERATING", runStatus: await startRun(date), data: { ...data, timetable: [] } }));
+          submit({ previousRun: run?.runId }, async () => ({ ...day, phase: "GENERATING", runStatus: await startRun(date), data: { ...data, timetable: [] } }));
         }}><LockKeyhole />{retry ? t("tryAgain") : t("lockCreate")}</button>
       </div>
     </Dialog>}

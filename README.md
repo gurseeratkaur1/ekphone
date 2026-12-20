@@ -18,7 +18,7 @@ The siblings have ten available periods for twelve lessons. EkPhone uses earlier
 | Rescheduled without history | 10 of 12 | 1 | 2 | 3 |
 | Rescheduled with history | 10 of 12 | 2 | 2 | 2 |
 
-The first two days are identical in both comparisons. Only the last plan considers those earlier clashes when scheduling today. Meera gets one more lesson without reducing the family’s total. These figures measure which lessons the children could join. EkPhone does not track attendance.
+Both comparisons use the same two days of [synthetic history](scheduling_engine/fixtures/subject_history.json). Only the last plan considers those earlier clashes when scheduling today. Meera gets one more lesson without reducing the family’s total. These figures measure which lessons the children could join. EkPhone does not track attendance.
 
 ## For judges
 
@@ -81,16 +81,17 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install -r scheduling_engine/requirements-dev.txt boto3
 .venv/bin/python -m pytest -q scheduling_engine/tests tests
 npm --prefix frontend ci
+npm --prefix frontend test
 npm --prefix frontend run build
 ```
 
 `tests/test_storage.py` runs the real `Store`, API and demo code against scripted DynamoDB replies (botocore `Stubber`), covering pagination, unprocessed batch writes, conditional transactions, duplicate worker claims and expiry races. It needs no AWS account.
 
-To check the saved example and solve it again in memory, run `.venv/bin/python -m pytest -q tests/test_integration.py::test_walkthrough`.
+The frontend tests cover stalled requests, cancellation and confirmation of interrupted writes. To rebuild the example in memory, compare it byte for byte with the saved JSON and verify the three-day totals above, run `.venv/bin/python -m pytest -q tests/test_integration.py::test_walkthrough`.
 
-After changing the model or example, run `.venv/bin/python showcase.py` before testing and building. It rewrites `frontend/src/showcase.json` with four checked plans. Equal-score assignments can vary. Check the table above against the new results. Signed-in plans still run on the worker.
+After changing the model or example, run `.venv/bin/python showcase.py` before testing and building. It rewrites `frontend/src/showcase.json` with four checked plans. The generator uses one CP-SAT worker, seed 1 and the two most recent entries from the synthetic history fixture, dated to the two days before the example. Use the pinned solver version for reproducible ties. Live AWS runs use six solver threads and may choose different equal-score plans.
 
-The [750-pupil benchmark](scheduling_engine/README.md#benchmark-the-solver) runs locally with reproducible phone availability. The AWS worker normally allows 60 seconds for solving, or 15 seconds with no history, busy slots or absences. The solver supports explicit budgets up to 120 seconds.
+The [750-pupil benchmark](scheduling_engine/README.md#benchmark-the-solver) runs locally with reproducible phone availability. The AWS worker normally allows 60 seconds for solving, or 15 seconds with no history, busy slots or absences. The solver sets aside 5% of its budget, up to three seconds, for shutdown and recounting. For schools with at least 40 lessons it checks a complete assignment before optional calendar optimization. A complete feasible plan still needs independent validation before publication.
 
 ## Prepare school data
 
@@ -128,6 +129,8 @@ export STACK_NAME=ekphone
 export DEMO_OFFSET_SECONDS=127285
 ./deploy.sh --apply
 ```
+
+Use a full release for changes to the solver, run expiry or worker timeout. Runs already in progress keep their stored expiry.
 
 The script builds the Lambda image, deploys the registry stack, pushes an immutable tag and deploys the API and worker by image digest. Worker memory defaults to 3,008 MB. The stack outputs include `WebUrl`, `ApiUrl`, `SignInDomain`, `ClientId`, `UserPoolId`, `WebBucket` and `TableName`. A web Lambda serves private S3 files through the same API Gateway. Preserve `ExistingWebBucket` on updates that use a pre-existing bucket.
 
@@ -195,8 +198,8 @@ npm run dev                  # http://localhost:3000
 | --- | --- |
 | Sign-in fails or redirects to the wrong page | Verify the client ID, domain, browser origin and registered callback. Use `http://localhost:3000` for local development. Sign in again after a 401. For a 403, check the account mapping and assigned role. |
 | Wrong date or answers closed | Check the selected date and IST clock. Answers are locked during planning and after publication. Keep the frontend, API and worker offsets identical and fixed throughout a run. |
-| A save or start has an uncertain result | Refresh the day before retrying. A 202 means the API accepted the run. Poll while `GENERATING`. Only the coordinator can retry a failed run. |
-| A run appears stuck | Check the worker’s CloudWatch logs by run ID for status and stage timings. If the worker never finished, a GET or POST after the 14-minute deadline marks the run expired. A retry uses the latest saved answers and the same earlier published days. |
+| A save or start has an uncertain result | The browser waits up to 15 seconds for sign-in token exchange, reads and saves, or 35 seconds for a plan start. After a lost write reply it reloads the day and checks the saved answer or new run ID. It never repeats the write automatically. If the warning remains, refresh and check the day before retrying. |
+| A run appears stuck | Check the worker’s CloudWatch logs by run ID for status and stage timings. If the worker never finished, a GET or POST at or after the three-minute deadline marks the run expired. A retry uses the latest saved answers and the same earlier published days. |
 | Deployment fails | Check the selected profile and region, CloudFormation stack events, Cognito domain availability and Lambda memory quota. For a frontend-only change, use the release steps above. |
 
 ## Remove a disposable AWS deployment

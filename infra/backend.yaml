@@ -108,7 +108,7 @@ Resources:
       ImageConfig:
         Command: [backend.worker.runWorker]
       MemorySize: !Ref WorkerMemoryMB
-      Timeout: 900
+      Timeout: 210
       Environment:
         Variables:
           TABLE_NAME: !Ref School

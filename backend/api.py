@@ -2,14 +2,13 @@
 import base64
 import json
 import os
-from datetime import timedelta
 from uuid import uuid4
 
 import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
-from .domain import (SLOTS, encode, fields, instant, now,
+from .domain import (RUN_LIFETIME, SLOTS, encode, fields, instant, now,
                      run_status, valid_date, valid_id)
 from .store import STORAGE_ERRORS, Conflict, Store
 from .views import day_view, phone, teacher_mark
@@ -154,7 +153,7 @@ def start(store, dataset, day, previous):
     run_id = str(uuid4())
     current = now()
     run = dict(datasetId=dataset, date=day, runId=run_id, state="RUNNING",
-               startedAt=instant(current), expiresAt=instant(current + timedelta(minutes=14)),
+               startedAt=instant(current), expiresAt=instant(current + RUN_LIFETIME),
                finishedAt=None, failureReason=None, priorPublishedRuns=refs,
                workerId=None, placements=[], totals=None)
     try:

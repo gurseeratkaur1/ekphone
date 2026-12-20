@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 OFFSET = timedelta(seconds=int(os.getenv("DEMO_OFFSET_SECONDS", "0")))
+RUN_LIFETIME = timedelta(minutes=3)
 RESERVE_MS = 60_000
 SOLVER_MAX_BUDGET_MS = 60_000
 SLOTS = tuple(f"S{i:02}" for i in range(1, 11))

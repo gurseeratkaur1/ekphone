@@ -1,3 +1,4 @@
+import type { Pending } from "./request";
 import { Fragment, useState, type ReactNode } from "react";
 import { Check, CircleCheck, CircleX, LockKeyhole, Video, VideoOff } from "lucide-react";
 import { childName } from "./names";
@@ -9,7 +10,7 @@ export interface Actions {
   live?: string;
   disabled: boolean;
   saving: boolean;
-  submit: (write: () => Promise<DayResponse>) => void;
+  submit: (intent: Pending, write: () => Promise<DayResponse>) => void;
 }
 
 type Who = { name: string; color: number };
@@ -179,7 +180,7 @@ function BusyForm({ day, draft, onDraft, submit, disabled, saving }: Actions & {
       <p role="status"><span className="count">{busy.length === 1 ? t("awayOne") : busy.length ? t("awayMany", { n: busy.length }) : t("freeAllDay")}</span>
         {draft && <span>{t("unsaved")}</span>}</p>
       <button className="primary" disabled={disabled || (phone.confirmed && !draft)}
-        onClick={() => submit(async () => ({ ...day, data: { ...data, phone: await putAvailability(date, busy) } }))}>
+        onClick={() => submit({ blockedSlots: busy }, async () => ({ ...day, data: { ...data, phone: await putAvailability(date, busy) } }))}>
         {saving ? t("saving") : phone.confirmed && !draft ? <><Check />{t("saved")}</> : busy.length ? t("save") : t("saveFree")}
       </button>
     </div>
@@ -212,7 +213,7 @@ export function TeacherView({ day, live, submit, saving, disabled }: Actions & {
       <h2>{date === isoDay(now()) ? t("teachToday") : t("teachDate", { date: formatDay(date) })}</h2>
       <div className="choice">{choices.map(([value, label, hint, icon]) => <button key={value} data-mark={value}
         aria-pressed={attendance.mark === value} disabled={disabled}
-        onClick={() => attendance.mark !== value && submit(async () => ({ ...day, data: { ...data, attendance: await putAttendance(date, value) } }))}>
+        onClick={() => attendance.mark !== value && submit({ mark: value }, async () => ({ ...day, data: { ...data, attendance: await putAttendance(date, value) } }))}>
         {icon}<span>{label}<small>{hint}</small></span>
       </button>)}</div>
       <p className="saved" role="status">{saving ? t("saving") : attendance.mark !== "UNCONFIRMED" && <><Check />{t("savedChange")}</>}</p>

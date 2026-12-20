@@ -13,7 +13,7 @@ from backend.store import Conflict, Store, pack, run_pk
 DATASET, DAY = "D1", "2026-12-21"
 EVENING = datetime(2026, 12, 20, 14, 30, tzinfo=timezone.utc)  # 20:00 IST
 RUN = dict(datasetId=DATASET, date=DAY, runId="r1", state="RUNNING", workerId=None,
-           startedAt="2026-12-20T14:00:00.000Z", expiresAt="2026-12-20T14:14:00.000Z",
+           startedAt="2026-12-20T14:00:00.000Z", expiresAt="2026-12-20T14:03:00.000Z",
            finishedAt=None, failureReason=None, priorPublishedRuns=[], placements=[], totals=None)
 
 
@@ -296,3 +296,31 @@ def test_bad_demo_date_rejected_before_aws(db, monkeypatch):
         demo.main()
     with pytest.raises(ValueError):
         db[0].open_day(DATASET, "2026-02-30")
+
+
+@pytest.mark.parametrize("route", [api.GET, api.START])
+@pytest.mark.parametrize("owner", [None, "crashed"])
+def test_expiry_reopens_or_restarts_at_three_minutes(server, monkeypatch, route, owner):
+    reader, writer = server
+    monkeypatch.setattr(api, "now", lambda: datetime(2026, 12, 20, 14, 3, tzinfo=timezone.utc))
+    sent = []
+    monkeypatch.setattr(api, "invoke", lambda store, run: sent.append(run))
+    reader.add_response("get_item", _account("COORDINATOR"))
+    expired = dict(RUN, workerId=owner)
+    failed = dict(expired, state="FAILED", failureReason="EXPIRED", finishedAt=RUN["expiresAt"])
+    for attempt in (expired, failed):
+        reader.add_response("get_item", day_row("r1"))
+        reader.add_response("get_item", {"Item": row(run_pk(DATASET, "r1"), "RUN", **attempt)})
+    writer.add_response("update_item", {})
+    if route == api.START:
+        writer.add_response("transact_write_items", {})
+    else:
+        reader.add_response("query", {"Items": []})
+    response = api.api(_event(route), None)
+    if route == api.START:
+        assert response["statusCode"] == 202 and sent[0]["runId"] != "r1"
+        assert sent[0]["expiresAt"] == "2026-12-20T14:06:00.000Z"
+    else:
+        body = json.loads(response["body"])
+        assert body["phase"] == "OPEN" and body["runStatus"]["failureReason"] == "EXPIRED"
+        assert not sent

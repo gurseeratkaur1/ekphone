@@ -130,13 +130,13 @@
     },
     {
       "ananya": [
-        "HINDI"
+        "MATHS"
       ],
       "arjun": [],
       "isha": [],
       "kabir": [],
       "meera": [
-        "ENGLISH"
+        "MATHS"
       ],
       "riya": []
     }
@@ -144,16 +144,16 @@
   "cases": {
     "withoutHistory": {
       "slots": {
-        "1A_eng": "S10",
-        "1A_evs": "S08",
+        "1A_eng": "S07",
+        "1A_evs": "S06",
         "1A_hindi": "S02",
         "1A_math": "S05",
-        "3B_eng": "S07",
-        "3B_evs": "S04",
+        "3B_eng": "S04",
+        "3B_evs": "S10",
         "3B_hindi": "S01",
-        "3B_math": "S03",
+        "3B_math": "S08",
         "5C_eng": "S05",
-        "5C_evs": "S02",
+        "5C_evs": "S03",
         "5C_hindi": "S06",
         "5C_math": "S09"
       },
@@ -163,12 +163,12 @@
           "3B_evs",
           "3B_hindi",
           "3B_math",
+          "5C_eng",
           "5C_evs",
-          "5C_hindi",
           "5C_math",
           "1A_eng",
           "1A_evs",
-          "1A_math"
+          "1A_hindi"
         ],
         "H2": [
           "3B_eng",
@@ -193,24 +193,24 @@
     },
     "withHistory": {
       "slots": {
-        "1A_eng": "S03",
-        "1A_evs": "S06",
+        "1A_eng": "S01",
+        "1A_evs": "S09",
         "1A_hindi": "S02",
-        "1A_math": "S04",
-        "3B_eng": "S10",
+        "1A_math": "S07",
+        "3B_eng": "S06",
         "3B_evs": "S05",
-        "3B_hindi": "S08",
-        "3B_math": "S02",
-        "5C_eng": "S09",
+        "3B_hindi": "S10",
+        "3B_math": "S04",
+        "5C_eng": "S03",
         "5C_evs": "S02",
-        "5C_hindi": "S07",
-        "5C_math": "S01"
+        "5C_hindi": "S06",
+        "5C_math": "S08"
       },
       "offered": {
         "H1": [
-          "3B_eng",
           "3B_evs",
           "3B_hindi",
+          "3B_math",
           "5C_eng",
           "5C_hindi",
           "5C_math",
@@ -242,27 +242,27 @@
     },
     "calls": {
       "slots": {
-        "1A_eng": "S04",
+        "1A_eng": "S01",
         "1A_evs": "S06",
-        "1A_hindi": "S02",
-        "1A_math": "S05",
+        "1A_hindi": "S07",
+        "1A_math": "S09",
         "3B_eng": "S06",
-        "3B_evs": "S05",
+        "3B_evs": "S04",
         "3B_hindi": "S01",
-        "3B_math": "S07",
-        "5C_eng": "S10",
-        "5C_evs": "S09",
+        "3B_math": "S10",
+        "5C_eng": "S05",
+        "5C_evs": "S02",
         "5C_hindi": "S06",
         "5C_math": "S01"
       },
       "offered": {
         "H1": [
-          "3B_hindi",
+          "3B_evs",
           "3B_math",
           "5C_eng",
           "5C_evs",
-          "5C_hindi",
-          "1A_eng",
+          "5C_math",
+          "1A_evs",
           "1A_hindi",
           "1A_math"
         ],
@@ -289,15 +289,15 @@
     },
     "absent": {
       "slots": {
-        "1A_eng": "S08",
-        "1A_evs": "S03",
+        "1A_eng": "S01",
+        "1A_evs": "S06",
         "1A_hindi": "S07",
-        "3B_eng": "S04",
-        "3B_evs": "S05",
-        "3B_hindi": "S01",
-        "5C_eng": "S09",
+        "3B_eng": "S10",
+        "3B_evs": "S09",
+        "3B_hindi": "S08",
+        "5C_eng": "S05",
         "5C_evs": "S02",
-        "5C_hindi": "S06"
+        "5C_hindi": "S03"
       },
       "offered": {
         "H1": [

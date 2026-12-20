@@ -1,6 +1,5 @@
 """Backend, solver, checker and public walkthrough contract tests."""
 from collections import Counter
-from datetime import timedelta
 import json
 from pathlib import Path
 from uuid import uuid4
@@ -8,8 +7,8 @@ from uuid import uuid4
 import pytest
 
 
-from backend import results, views, worker
-from backend.domain import instant, now
+from backend import adapter, results, views, worker
+from backend.domain import RUN_LIFETIME, instant, now
 from fixtures import build
 from scheduling_engine import exchange
 from showcase import TARGET, example_school, generate
@@ -51,7 +50,7 @@ class MemorySchool:
     def execute(self, day):
         run = dict(date=day, datasetId=self.school["SETTINGS"]["datasetId"], runId=str(uuid4()),
                    priorPublishedRuns=self.previous[:4], startedAt=instant(now()), finishedAt=None,
-                   expiresAt=instant(now()+timedelta(minutes=14)), failureReason=None)
+                   expiresAt=instant(now() + RUN_LIFETIME), failureReason=None)
         status = worker.execute(self, run, "worker", {})
         assert status == run.get("failureReason") or status == run["state"]
         return run
@@ -119,9 +118,9 @@ def test_full_school_publication():
     assert len(db.rows[run["runId"]]) == 453
 
 
-@pytest.mark.parametrize("source", [lambda: json.loads(TARGET.read_text()), generate], ids=["saved", "rebuilt"])
-def test_walkthrough(source):
-    data = source()
+def test_walkthrough():
+    data = generate()
+    assert json.dumps(data, indent=2) + "\n" == TARGET.read_text()
     cases = data["cases"]
     assert set(cases) == {"withoutHistory", "withHistory", "calls", "absent"}
     assert len(data["history"]) == 2
@@ -137,12 +136,13 @@ def test_walkthrough(source):
     assert cases["withHistory"]["moved"] == 6
     assert cases["withHistory"]["accessible"] == cases["withoutHistory"]["accessible"] == 22
     assert cases["absent"]["accessible"] == 18
-    for kid in data["children"]:
-        if kid["householdId"] == "H1":
-            past = sum(len(day[kid["childId"]]) for day in data["history"])
-            missed = sum(l["sectionId"] == kid["sectionId"] and l["lessonId"] not in cases["withHistory"]["offered"]["H1"]
-                         for l in data["lessons"])
-            assert past + missed == 2
+    kids = [c for c in data["children"] if c["householdId"] == "H1"]
+    for key, expected in (("withoutHistory", [1, 2, 3]), ("withHistory", [2, 2, 2])):
+        offers = data["cases"][key]["offered"]["H1"]
+        losses = [sum(len(d[c["childId"]]) for d in data["history"]) +
+                  sum(l["sectionId"] == c["sectionId"] and l["lessonId"] not in offers
+                      for l in data["lessons"]) for c in kids]
+        assert losses == expected
 
 
 def test_answers_stay_open_until_a_plan_starts_and_no_lessons_show_before_publication():
@@ -173,3 +173,29 @@ def test_meeting_link_cannot_serve_two_classes_that_may_overlap():
     build(dict(base, joinUrls={"1A_math": shared, "3B_math": shared}), demo)  # same teacher: fine
     with pytest.raises(ValueError):
         build(dict(base, joinUrls={"1A_math": shared, "3B_eng": shared}), demo)
+
+
+def test_absences_keep_verified_schedule_when_fairness_search_stalls(monkeypatch):
+    from ortools.sat.python import cp_model as cp
+    from scheduling_engine.school_benchmark import full_request
+    from scheduling_engine.wire import input_digest
+
+    request = full_request()
+    for teacher in request["teachers"]:
+        if teacher["teacherId"] != "T11":
+            teacher.update(officialMark="ABSENT", scheduled=False, version=1)
+    for task in request["lessons"]:
+        task["cancelled"] = task["teacherId"] != "T11"
+    request["inputDigest"] = input_digest(request)
+    original = cp.CpSolver.solve
+    calls = []
+
+    def interrupt(self, model):
+        calls.append(self.parameters.fix_variables_to_their_hinted_value)
+        return original(self, model) if len(calls) == 1 or calls[-1] else cp.UNKNOWN
+
+    monkeypatch.setattr(cp.CpSolver, "solve", interrupt)
+    output = exchange.solve(request)
+    assert calls[:3] == [False, True, False]
+    assert output.status == "FEASIBLE" and output.totals.cancelled_lessons == 95
+    assert len(adapter.validate(request, output).children) == 750

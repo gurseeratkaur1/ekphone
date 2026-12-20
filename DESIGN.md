@@ -172,7 +172,7 @@ Allow one active run per dataset and date. The latest attempt locks inputs while
 | POST /runs, coordinator, Day, service time | Run RUNNING and Day.runId | Create the Run and update Day in one transaction. Invoke runWorker asynchronously after commit and return 202 on acceptance. |
 | GET day or POST /runs with RUNNING and now ≥ expiresAt | Run.state = FAILED | Conditionally set failureReason = EXPIRED and finishedAt = now if still RUNNING and expired. Re-read if the condition loses a race. Keep Day.runId set. |
 | Days partition, newest first, before date; each Day's Run | Run.priorPublishedRuns | Skip days with no run or a non-PUBLISHED run; follow pages until four. Keep these references fixed across retries even if another day publishes later. |
-| startedAt | Run.expiresAt | startedAt + 14 minutes, inside the worker's 15-minute Lambda limit. The worker keeps 60 seconds of it for checking, saving and publishing. |
+| startedAt | Run.expiresAt | startedAt + 3 minutes, inside the worker’s 210-second Lambda limit. The worker keeps 60 seconds of it for checking, saving and publishing. |
 | Previous FAILED run on same date | New Run | Retry uses the latest saved inputs and the same prior published days; new unique runId. |
 
 ### Atomic start and retry
@@ -475,6 +475,12 @@ Read Day and Run again before continuing. GET refreshes the state and returns th
 
 GET day returns a failed attempt as `RunStatus` with state `FAILED` and its failure reason. Only the coordinator may retry a failed run. Use the server-provided phase for every role. Set `Cache-Control: no-store` on private responses.
 
+### Browser timeouts and interrupted writes
+
+The browser allows 15 seconds for the Cognito token exchange, GET and PUT, and 35 seconds for POST. Each deadline covers the response body. Changing dates cancels the previous GET. A browser timeout does not cancel work already accepted by AWS.
+
+After a lost PUT or POST reply the browser refreshes the same day without resending the write. A parent needs a confirmed answer with the same set of blocked slots, including an explicitly free day. A teacher needs the submitted mark. A coordinator needs a run ID different from the previous attempt. An unmatched editable parent draft stays on screen. A locked day discards the draft with a warning. If the refresh fails, retry the read before writing again.
+
 ## DynamoDB layout and access patterns
 
 Use one physical table with string partition and sort keys. Get a single item with both keys. Query one partition, optionally restricting the sort key. Group related IDs in Lambda memory. The design uses no secondary indexes or table scans.
@@ -574,14 +580,18 @@ If siblings share the selected section lesson, credit both children. If S01 is b
 | Privacy | Parent cannot read another household; teacher only own lessons; coordinator no links or household data; joinUrl and names never in solver input or logs. |
 | Full-scale sizing and performance | Measure largest item, Household Result writes, history reads, solver time per stage, checker and publish against expiresAt; document actual results. |
 
+### Public walkthrough
+
+[showcase.py](showcase.py) uses the extended policy with one worker and seed 1. Both comparisons use the same two synthetic prior days. The four displayed scenarios must each prove all five objectives and pass the checker. The walkthrough test compares the saved file with a fresh build and verifies the sibling totals in the README.
+
 ### Runtime settings
 
 | Setting | Value |
 | --- | --- |
 | `api handler` | Timeout 29 seconds (under API Gateway's 30-second limit); 1,024 MB of memory. |
-| `runWorker handler` | Timeout 900 seconds; 3,008 MB by default, configurable via `WORKER_MEMORY_MB`; asynchronous retries 0. |
+| `runWorker handler` | Timeout 210 seconds; 3,008 MB by default, configurable via `WORKER_MEMORY_MB`; asynchronous retries 0. |
 | `DEMO_OFFSET_SECONDS` | Signed integer, default 0. Configure the same value on api and runWorker in the demo environment only. |
-| `expiresAt` | startedAt + 14 minutes. |
+| `expiresAt` | startedAt + 3 minutes for new attempts. Existing runs keep their stored deadline. |
 | `RESERVE_MS` | 60,000: time kept after solving for checking, saving and publishing. |
 | `SOLVER_MAX_BUDGET_MS` | 60,000 ms per worker run. Use 15,000 ms when there are no busy slots, absent teachers or prior plans. The solver accepts up to 120,000 ms. |
 | `Dataset.policy` | maxConsecutive 2; accessLossBps 100. |
@@ -589,7 +599,7 @@ If siblings share the selected section lesson, credit both children. If S01 is b
 ### Solver and checker status
 
 - **Scale.** The solver accepts one or more specialists per subject (the full fixture has 20) and checks teacher overlaps, consecutive blocks and the 480-minute span.
-- **Time.** All five stages share the request budget. The compact backend policy chooses six workers. A complete timetable is `OPTIMAL` when every stage proved optimality and `FEASIBLE` otherwise, in both backend and extended v1. The worker accepts both.
+- **Time.** All five stages share the request budget. Search targets 95% of the budget, reserving at most three seconds for shutdown and recounting. With at least 40 original lessons, the solver tries to verify a full assignment before optional calendar search, even when absences reduce the active lesson count. The compact backend policy chooses six workers. A complete timetable is `OPTIMAL` when every stage proved optimality and `FEASIBLE` otherwise, in both backend and extended v1. The worker accepts both.
 - **Checker.** `scheduling_engine.checker.check` recomputes every constraint, outcome, total and score independently and accepts stages that are `OPTIMAL` or `FEASIBLE`.
 
 **Publication rule.** Only the worker that claims the run may stage its results. Publish only after independent validation and verification of every active household. Only published outcomes feed future fairness scores.

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { confirmed, type Pending } from "./request";
+import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import { LoaderCircle, LogOut, RefreshCw } from "lucide-react";
@@ -41,6 +42,7 @@ function App() {
   const [draft, setDraft] = useState<string[] | null>(null);
   const [tick, setTick] = useState(0);
   const [loading, setLoading] = useState(true);
+  const pending = useRef<Pending | null>(null);
   const [saving, setSaving] = useState(false);
   const [time, setTime] = useState(now);
   const refresh = () => setTick(t => t + 1);
@@ -64,9 +66,13 @@ function App() {
       if (controller.signal.aborted) return;
       setDay(result);
       setError("");
+      if (pending.current && confirmed(result, pending.current)) {
+        pending.current = null;
+        setNotice("");
+      }
       if (draft && result.role === "PARENT") {
         const phone = result.data.phone;
-        if (phone.blockedSlots.join() === draft.join()) setDraft(null);
+        if (confirmed(result, { blockedSlots: draft })) setDraft(null);
         else if (!phone.editable) {
           setDraft(null);
           setNotice("lockedBeforeSave");
@@ -101,6 +107,7 @@ function App() {
 
   function change(next: string) {
     if (next === date || (dirty && !confirm(t("discard")))) return;
+    pending.current = null;
     setDraft(null);
     setNotice("");
     setError("");
@@ -109,7 +116,8 @@ function App() {
     setDate(next);
   }
 
-  async function submit(write: () => Promise<DayResponse>) {
+  async function submit(intent: Pending, write: () => Promise<DayResponse>) {
+    pending.current = null;
     setNotice("");
     setSaving(true);
     try {
@@ -117,7 +125,13 @@ function App() {
       setDraft(null);
       setError("");
     } catch (e) {
-      setNotice(e instanceof ApiError ? { text: e.message } : "notConfirmed");
+      if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408) {
+        setNotice({ text: e.message });
+      } else {
+        pending.current = intent;
+        setNotice("notConfirmed");
+      }
+      setLoading(true);
       refresh();
     } finally {
       setSaving(false);
@@ -132,7 +146,7 @@ function App() {
         <Logo />
         <div className="row account">
           <LangToggle />
-          <button className="icon" aria-label={t("refresh")} title={t("refresh")} disabled={disabled} onClick={() => { setNotice(""); refresh(); }}>
+          <button className="icon" aria-label={t("refresh")} title={t("refresh")} disabled={disabled} onClick={() => { if (!pending.current) setNotice(""); refresh(); }}>
             <RefreshCw className={loading ? "spin" : ""} />
           </button>
           <div className="identity"><strong title={name}>{name}</strong>{role && <span>{t(role)}</span>}</div>
