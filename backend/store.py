@@ -107,9 +107,9 @@ class Store:
         require("SETTINGS" in school and school["LESSON"] and school["TEACHER"])
         return school
 
-    def inputs(self, dataset, day, marks_only=False):
+    def inputs(self, dataset, day):
         phones, marks = {}, {}
-        for sk, row in self.query(f"INPUT#{dataset}#{day}", "MARK#" if marks_only else None):
+        for sk, row in self.query(f"INPUT#{dataset}#{day}"):
             if sk.startswith("PHONE#"):
                 require(sk == "PHONE#" + row["householdId"])
                 phones[row["householdId"]] = row["blockedSlots"]
@@ -122,6 +122,15 @@ class Store:
         row = self.get(f"DAYS#{dataset}", day)
         if row is not None:
             require(row["datasetId"] == dataset and row["date"] == day)
+        return row
+
+    def open_day(self, dataset, day):
+        row = dict(datasetId=dataset, date=day, runId=None)
+        try:
+            self.db.put_item(TableName=self.table, Item=item(f"DAYS#{dataset}", day, row)[0],
+                             ConditionExpression="attribute_not_exists(PK)")
+        except self.db.exceptions.ConditionalCheckFailedException:
+            return self.day(dataset, day)  # A concurrent request opened it first.
         return row
 
     def run(self, dataset, day, run_id):

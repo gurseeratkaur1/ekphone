@@ -133,7 +133,7 @@ export function CoordinatorView({ day, live, disabled, submit, saving }: Actions
   const { data, runStatus: run, date } = day;
   const missing = data.totalHouseholds - data.submittedHouseholds;
   const pending = data.unconfirmedTeacherIds.length;
-  const canStart = day.phase === "OPEN" || day.phase === "FALLBACK";
+  const canStart = day.phase === "OPEN";
   const retry = run?.state === "FAILED";
   return <>
     {data.totals ? <Summary totals={data.totals} /> : <section className="plan-start">
@@ -144,7 +144,6 @@ export function CoordinatorView({ day, live, disabled, submit, saving }: Actions
           {saving ? t("starting") : retry ? t("retryPlan") : t("createPlan")}
         </button>
         <p className="note">{t("planNote")}</p>
-        {day.phase === "OPEN" && <p className="note">{t("fallbackNote")}</p>}
       </>}
     </section>}
     {data.timetable.length > 0 && <Timetable data={data} live={live} />}

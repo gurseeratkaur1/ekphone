@@ -27,9 +27,9 @@ def main():
     outputs = boto3.client("cloudformation").describe_stacks(StackName=args.stack)["Stacks"][0]["Outputs"]
     table = next(o["OutputValue"] for o in outputs if o["OutputKey"] == "TableName")
     store = Store(table)
-    day = store.day(args.dataset, args.date)
-    if day is None or day["runId"] is not None:
-        raise SystemExit("Not a school date, or a plan was already started: inputs are frozen.")
+    day = store.day(args.dataset, args.date) or store.open_day(args.dataset, args.date)
+    if day["runId"] is not None:
+        raise SystemExit("A plan was already started: inputs are frozen.")
     pk = f"INPUT#{args.dataset}#{args.date}"
     answered = {sk for sk, _ in store.query(pk, "PHONE#")}  # family answers only
     homes = [row["householdId"] for _, row in store.query("CONFIG#" + args.dataset, "HOUSEHOLD#")

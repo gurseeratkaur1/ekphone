@@ -141,27 +141,6 @@ function PlannedDay({ data, date, live }: { data: ParentDay; date: string; live?
   </>;
 }
 
-// No plan by 9 am: the usual timetable, and the parent chooses at a clash.
-function UsualDay({ data }: { data: ParentDay }) {
-  const all = entries(data);
-  const slots = [...new Set(all.map(e => e.slotId))];
-  const away = (e: Entry) => e.slotId && data.phone.blockedSlots.includes(e.slotId) ? t("awayNote") : undefined;
-  const row = (e: Entry) => <Row key={e.lessonId} e={e} note={away(e)}>
-    {e.status === "CANCELLED" || !e.slotId ? <span className="muted">{t("cancelled")}</span> : joinFor(e)}
-  </Row>;
-  return <>
-    <div className="notice"><b>{t("fallbackTitle")}</b>{t("fallbackText")}</div>
-    <Day items={slots.map(slot => {
-      const here = all.filter(e => e.slotId === slot);
-      return {
-        slot, node: here.length > 1 && slot
-          ? <li className="same"><p>{t("sameTime", { time: slotClock(slot) })}</p><ul>{here.map(row)}</ul></li>
-          : here.map(row),
-      };
-    })} />
-  </>;
-}
-
 function BusyForm({ day, draft, onDraft, submit, disabled, saving }: Actions & {
   day: Extract<DayResponse, { role: "PARENT" }>; draft: string[] | null; onDraft: (slots: string[] | null) => void;
 }) {
@@ -170,7 +149,6 @@ function BusyForm({ day, draft, onDraft, submit, disabled, saving }: Actions & {
   const busy = draft ?? phone.blockedSlots;
   const today = isoDay(now());
   const title = date === today ? t("busyToday") : date === isoDay(now() + 86400000) ? t("busyTomorrow") : t("busyDate", { date: formatDay(date) });
-  const opens = at(date, "08:00") - 14 * 3600000;
   const kids = <div className="kids">{data.children.map((c, i) => <span key={c.childId}>
     <Kid name={childName(c)} color={i} />{childName(c)} <small>{c.sectionId}</small>
   </span>)}</div>;
@@ -182,10 +160,8 @@ function BusyForm({ day, draft, onDraft, submit, disabled, saving }: Actions & {
   if (!phone.editable) return <section className="ask">
     <h2>{t("busyLocked")}</h2>
     {kids}
-    {!day.runStatus && now() < opens ? <p>{t("opensAt", { date: formatDay(isoDay(opens)) })}</p> : <>
-      <p className="row"><LockKeyhole />{phone.confirmed ? t("lockedSaved") : t("lockedNone")}</p>
-      <p className="mt-2">{busy.length ? t("busyAt", { times: busy.map(slotRange).join(", ") }) : t("freeAllDay")}</p>
-    </>}
+    <p className="row"><LockKeyhole />{phone.confirmed ? t("lockedSaved") : t("lockedNone")}</p>
+    <p className="mt-2">{busy.length ? t("busyAt", { times: busy.map(slotRange).join(", ") }) : t("freeAllDay")}</p>
   </section>;
 
   return <section className="ask">
@@ -219,8 +195,7 @@ export function ParentView(props: Actions & {
   const { day, live } = props;
   if (!day.data.children.length) return <p className="empty">{t("noChildren")}</p>;
   if (!day.data.lessons.length) return <BusyForm {...props} />;
-  // Unpublished lessons are the usual timetable: FALLBACK, or a late plan still generating.
-  return day.phase === "PUBLISHED" ? <PlannedDay data={day.data} date={day.date} live={live} /> : <UsualDay data={day.data} />;
+  return <PlannedDay data={day.data} date={day.date} live={live} />;  // Lessons appear only once published.
 }
 
 export function TeacherView({ day, live, submit, saving, disabled }: Actions & { day: Extract<DayResponse, { role: "TEACHER" }> }) {
@@ -243,8 +218,7 @@ export function TeacherView({ day, live, submit, saving, disabled }: Actions & {
       <p className="saved" role="status">{saving ? t("saving") : attendance.mark !== "UNCONFIRMED" && <><Check />{t("savedChange")}</>}</p>
     </section> : data.lessons.length === 0 ? <section className="ask">
       <h2>{t("attendanceLine", { mark })}</h2>
-      <p className="mt-2">{!day.runStatus && now() < at(date, "00:00") ? t("confirmWindow") :
-        attendance.mark === "UNCONFIRMED" ? t("unconfirmedCounted") : t("attendanceLocked")}</p>
+      <p className="mt-2">{attendance.mark === "UNCONFIRMED" ? t("unconfirmedCounted") : t("attendanceLocked")}</p>
     </section> : <p className="teacher-status">{t("attendanceLine", { mark })}</p>}
     {data.lessons.length > 0 && <>
       <h2 className="list-title">{t("yourClasses", { subject: title })}</h2>

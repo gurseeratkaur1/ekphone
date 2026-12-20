@@ -3,7 +3,7 @@
 
 import { accountLabel } from "./names";
 
-export type Phase = "OPEN" | "GENERATING" | "PUBLISHED" | "FALLBACK";
+export type Phase = "OPEN" | "GENERATING" | "PUBLISHED";
 export type Subject = "ENGLISH" | "HINDI" | "MATHS" | "ENVIRONMENTAL_STUDIES";
 export type Outcome = "CANCELLED" | "BLOCKED" | "OFFERED" | "CLASH";
 export type Mark = "PRESENT" | "ABSENT";
@@ -38,7 +38,7 @@ export interface CoordinatorDay {
   timetable: (Lesson & { subject: Subject; teacherId: string })[];
   totals: Totals | null;
 }
-export type DayResponse = { date: string; schoolDates?: string[]; phase: Phase; runStatus: RunStatus | null } & (
+export type DayResponse = { date: string; phase: Phase; runStatus: RunStatus | null } & (
   | { role: "PARENT"; data: ParentDay }
   | { role: "TEACHER"; data: TeacherDay }
   | { role: "COORDINATOR"; data: CoordinatorDay }
@@ -145,7 +145,7 @@ export async function finishSignIn(params: URLSearchParams) {
 
 // ---------- API ----------
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, message: string, public schoolDates?: string[]) {
+  constructor(public status: number, public code: string, message: string) {
     super(message);
   }
 }
@@ -166,13 +166,13 @@ async function call<T>(method: string, date: string, path = "", body?: unknown, 
   const data = await res.json().catch(() => null);
   if (!res.ok || !data) {
     if (res.status === 401) sessionStorage.removeItem(TOKEN);
-    throw new ApiError(res.status, data?.code ?? "UNKNOWN", data?.code ? data.message : "Couldn’t reach the school. Please try again.", data?.schoolDates);
+    throw new ApiError(res.status, data?.code ?? "UNKNOWN", data?.code ? data.message : "Couldn’t reach the school. Please try again.");
   }
   return data as T;
 }
 
-export const getDay = (date: string, calendar: boolean, signal: AbortSignal) =>
-  call<DayResponse>("GET", date, calendar ? "?calendar=1" : "", undefined, signal);
+export const getDay = (date: string, signal: AbortSignal) =>
+  call<DayResponse>("GET", date, "", undefined, signal);
 export const putAvailability = (date: string, blockedSlots: string[]) => call<Phone>("PUT", date, "/availability", { blockedSlots });
 export const putAttendance = (date: string, mark: Mark) => call<TeacherDay["attendance"]>("PUT", date, "/attendance", { mark });
 export const startRun = (date: string) => call<RunStatus>("POST", date, "/runs");

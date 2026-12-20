@@ -2,7 +2,7 @@
 
 Hackathon MVP · Asia/Kolkata
 
-Build the backend for 750 students in 25 sections sharing 453 household phones. Publish one independently checked schedule for each school date. If there is no publication at 09:00 IST, serve the original timetable with absent teachers’ lessons cancelled.
+Build the backend for 750 students in 25 sections sharing 453 household phones. Publish one independently checked schedule for each school date. Every date is a school day, and inputs stay open at any hour until the coordinator starts a plan.
 
 **Implementation scope.** The backend owns the four HTTP routes, the asynchronous worker, DynamoDB storage, the solver adapter, publication and role-specific responses. `scheduling_engine/` contains the solver and `scheduling_engine/checker.py` provides `check(request, output)`; both run in the worker. See [solver and checker status](#solver-and-checker-status).
 
@@ -52,7 +52,7 @@ The [key layout](#dynamodb-layout-and-access-patterns) lists all 12 stored recor
 | --- | --- |
 | Amazon Cognito | Sign-in and access tokens; account subject is trusted only after JWT validation. |
 | Amazon API Gateway | Validates JWT issuer, client and scope on all four school routes. Public web routes use a separate Lambda. |
-| AWS Lambda (Python container) | One image, two handlers. **api**: authorize, check windows, write inputs, start runs, build role views and the 09:00 fallback. **runWorker**: invoked asynchronously per run; builds the solver request, runs the solver and checker, saves results and publishes. |
+| AWS Lambda (Python container) | One image, two handlers. **api**: authorize, open days, write inputs, start runs and build role views. **runWorker**: invoked asynchronously per run; builds the solver request, runs the solver and checker, saves results and publishes. |
 | Amazon DynamoDB | One table holds accounts, school configuration, dates, inputs and per-run results. No secondary indexes. |
 | Amazon S3 | A private bucket stores the site. The web Lambda serves approved files through API Gateway. |
 | Amazon ECR | Pinned container image: backend code, the `scheduling_engine` solver package with its pinned dependencies (ortools 9.15.6755, pydantic 2.14.4, tzdata), and the checker module. |
@@ -91,13 +91,13 @@ The subject values are `ENGLISH`, `HINDI`, `MATHS` and `ENVIRONMENTAL_STUDIES`. 
 | Cognito JWT subject | Account.subject → datasetId, role, householdId or teacherId | Verify issuer/client/access-token use and API scope; ownership always derived on the backend. |
 | Child.householdId / sectionId | Household→children; Section→children | Group the roster; never store sibling lists or membership. |
 | Lesson.sectionId / teacherId | Section→lessons; Teacher→sections | Derive on demand. |
-| Lesson.originalSlot | Dataset.blocks[slotId] | Usual time of the lesson; base for moved-lesson counts and the 09:00 fallback. |
+| Lesson.originalSlot | Dataset.blocks[slotId] | Usual time of the lesson; base for moved-lesson counts. |
 | Lesson.joinUrl | Role responses only | Added to a response after authorizing the exact lesson and role; excluded from solver input and logs. |
-| Dataset.datasetId + school date | Day key | During setup, create a Day with runId = null for every scheduled school date. Skip holidays and non-school days. Create only missing rows so setup cannot reset a lock. |
+| Dataset.datasetId + school date | Day key | Setup may create Days with runId = null for listed dates. Any other date gets its Day on first request. Create only missing rows so neither path can reset a lock. |
 
 ### School calendar
 
-Create the permitted `Day` rows during setup. All four routes look up the requested date in the account’s dataset. Return 400 for a malformed date and 404 `NOT_FOUND` for a valid date without a row. Requests never create calendar entries.
+Every valid date is a school day. All four routes look up the requested date in the account’s dataset and, if no `Day` exists, create it with a conditional Put (`attribute_not_exists(PK)`; on a lost race, read the winner). Return 400 for a malformed date.
 
 For any date, select children with `joinedOn ≤ date`. The set of distinct `householdId` values on those children defines the active households. Compute this set for the relevant date wherever the backend counts households, builds phones or verifies results.
 
@@ -140,27 +140,19 @@ Keep one current submission per household or teacher for the date. A PUT replace
 | --- | --- | --- |
 | PUT availability.blockedSlots + Account.householdId | Availability.blockedSlots, householdId, updatedAt | Reject duplicate/invalid slots; [] confirms all free; ten slots blocks the full day. |
 | PUT attendance.mark + Account.teacherId | Attendance.mark, teacherId, updatedAt | PRESENT or ABSENT; no marking on another teacher's behalf. |
-| Verified account, date, service clock | Window check (Lambda code) | Lambda rejects saves outside the window using the server clock: WINDOW_CLOSED or TOO_EARLY. |
 | Day.runId | TransactWriteItems | ConditionCheck on the existing Day with runId equal to DynamoDB NULL, plus a Put of the caller’s Availability or Attendance item. Both actions succeed together or neither takes effect. |
 | Missing Availability | Phone free all day (DEFAULT) | No database write. Explicit [] means the same free slots but shows the parent confirmed. |
 | Missing Attendance | Official mark UNCONFIRMED; scheduled as present | No database write. ABSENT cancels every assigned lesson; PRESENT schedules normally. |
 
-### Time windows
+### Input lock
 
-| Operation | Window in IST (end excluded unless stated) | Behavior outside |
-| --- | --- | --- |
-| Parent save | Previous day 18:00 → school day 08:00 | Reject late/early save. |
-| Teacher save | School day 00:00 → 08:00 | Reject late/early save. |
-| Coordinator run start | Any time | Starting a run closes parent and teacher input for that date. The same applies to retries. |
-| Reads | Any time for a known school date | Before publication, show empty results before 09:00 and the original timetable from 09:00. An active run keeps the GENERATING phase. |
-
-Recheck the window just before the transaction. A save must either commit before run start and become part of the frozen inputs, or fail. After a conflict, read `Day` again and return 409 `WINDOW_CLOSED` if locked. After an uncertain PUT, refresh with GET and repeat only if still editable. Failed runs leave the inputs locked.
+There are no time windows. Parents and teachers may save at any hour while `Day.runId` is null. Starting a run, including a retry, closes input for that date. A save must either commit before run start and become part of the frozen inputs, or fail. After a conflict, read `Day` again and return 409 `WINDOW_CLOSED` if locked. After an uncertain PUT, refresh with GET and repeat only if still editable. Failed runs leave the inputs locked.
 
 ### Demo clock
 
 Use the same signed `DEMO_OFFSET_SECONDS` value in both handlers. Default to zero. In the demo deployment, add the offset to real UTC and convert to Asia/Kolkata for school rules. The clock keeps advancing.
 
-Use this clock for dates, application timestamps, submission windows, run deadlines and fallback. Keep the offset fixed throughout a run. Clients cannot set it. Token validation and elapsed execution budgets use real time.
+Use this clock for dates, application timestamps and run deadlines. Keep the offset fixed throughout a run. Clients cannot set it. Token validation and elapsed execution budgets use real time.
 
 ## Stage 3 Start the run and freeze inputs
 
@@ -361,27 +353,27 @@ After mapping the solver fields, the stored counts must satisfy `required = offe
 
 | Entity / record | Exact fields (name : type) | Meaning / relationship |
 | --- | --- | --- |
-| `DayResponse` | `date: Date; schoolDates: Date[] (optional on calendar requests); role: Role; phase: OPEN \| GENERATING \| PUBLISHED \| FALLBACK; runStatus: RunStatus?; data: ParentDay \| TeacherDay \| CoordinatorDay` | One role payload. Blocks and time zone are built into the app. |
+| `DayResponse` | `date: Date; role: Role; phase: OPEN \| GENERATING \| PUBLISHED; runStatus: RunStatus?; data: ParentDay \| TeacherDay \| CoordinatorDay` | One role payload. Blocks and time zone are built into the app. |
 | `ChildLabel` | `childId: ID; displayName: Text; sectionId: ID` | From roster. |
 | `PhoneResponse` | `blockedSlots: Slot[]; confirmed: Bool; editable: Bool` | Missing record → [], false. Free count derived by the app. |
 | `TeacherMark` | `mark: PRESENT \| ABSENT \| UNCONFIRMED; editable: Bool` | Official mark. |
 | `ParentDay` | `children: ChildLabel[]; phone: PhoneResponse; lessons: ChildLesson[]` | One household only. Next turn and handovers derived by the app. |
-| `ChildLesson` | `childId: ID; lessonId: ID; subject: Subject; sectionId: ID; slotId: Slot?; status: SCHEDULED \| CANCELLED; outcome: Outcome?; joinUrl: Text?` | One per child per subject. outcome null in the fallback. Cancelled → no link. |
+| `ChildLesson` | `childId: ID; lessonId: ID; subject: Subject; sectionId: ID; slotId: Slot?; status: SCHEDULED \| CANCELLED; outcome: Outcome?; joinUrl: Text?` | One per child per subject, only once published. Cancelled → no link. |
 | `TeacherDay` | `attendance: TeacherMark; subject: Subject; lessons: TeacherLesson[]` | Own teacher only; no household data. |
 | `TeacherLesson` | `lessonId: ID; sectionId: ID; slotId: Slot?; status: SCHEDULED \| CANCELLED; joinUrl: Text?` | Cancelled → no link. |
 | `CoordinatorDay` | `submittedHouseholds: Int; totalHouseholds: Int; presentTeacherIds: ID[]; absentTeacherIds: ID[]; unconfirmedTeacherIds: ID[]; teacherNames: Map<ID, Text>; timetable: SchoolLesson[]; totals: Totals?` | Aggregates and school schedule; no join links or household data. |
 | `SchoolLesson` | `lessonId: ID; sectionId: ID; subject: Subject; teacherId: ID; slotId: Slot?; status: SCHEDULED \| CANCELLED` | Time ordered, cancellations last. |
-| `RunStatus` | `runId: ID; state: RUNNING \| PUBLISHED \| FAILED; startedAt: Instant; finishedAt: Instant?; failureReason: Text?` | Latest run for the date. FALLBACK is a day phase only. A date with no attempt has runStatus = null. |
+| `RunStatus` | `runId: ID; state: RUNNING \| PUBLISHED \| FAILED; startedAt: Instant; finishedAt: Instant?; failureReason: Text?` | Latest run for the date. A date with no attempt has runStatus = null. |
 
 ### Role and phase mappings
 
 | Source fields | Destination fields | Mapping / rule |
 | --- | --- | --- |
-| Account.householdId + active Child rows + Availability | ParentDay.children / phone | Own active children only. Availability is editable for an active household within its window while Day.runId is null. |
+| Account.householdId + active Child rows + Availability | ParentDay.children / phone | Own active children only. Availability is editable for an active household while Day.runId is null. |
 | Own HouseholdResult.outcomes + Run.placements + Lesson.joinUrl | ParentDay.lessons | Join childId/lessonId; every active lesson gets its link, even BLOCKED/CLASH. Cancelled → no link. |
 | Account.teacherId + Attendance + own Lessons + Run.placements | TeacherDay | Own mark and lessons only. |
-| Inputs + roster + published Run | CoordinatorDay | Count active households and their submitted rows, including explicit empty lists. Include official teacher marks. Include teacher names when available and the original timetable during FALLBACK or late generation. Only PUBLISHED supplies totals. |
-| Day.runId + Run.state + service time | DayResponse.phase | Resolve expiry first. Apply the four cases below in order. OPEN never overrides the input lock or a closed window. |
+| Inputs + roster + published Run | CoordinatorDay | Count active households and their submitted rows, including explicit empty lists. Include official teacher marks. Include teacher names when available. Only PUBLISHED supplies totals. |
+| Day.runId + Run.state | DayResponse.phase | Resolve expiry first. Apply the three cases below in order. OPEN never overrides the input lock. |
 
 ### GET day phases
 
@@ -389,10 +381,9 @@ Resolve expiry first. Evaluate the following rows in order. The phase is indepen
 
 | Phase and condition | What GET day returns |
 | --- | --- |
-| PUBLISHED · current Run published | Return the checked result for the caller’s role, including after 09:00. |
-| GENERATING · unexpired RUNNING attempt | Return the current run status, totals null. Poll GET day. Before 09:00 lessons and timetable are empty. From 09:00 return the FALLBACK timetable and links until the run finishes, so families can still join classes. |
-| FALLBACK · unpublished at or after 09:00 | Use originalSlot. Cancel lessons of absent teachers with null slot and link. Give active links only to authorized parents and teachers. Outcomes and totals are null. Families choose who uses the phone. Nothing is published or added to history. |
-| OPEN · all other cases before 09:00 | Return empty lessons and timetable with null totals. A failed attempt keeps inputs locked. |
+| PUBLISHED · current Run published | Return the checked result for the caller’s role. |
+| GENERATING · unexpired RUNNING attempt | Return the current run status, totals null, and empty lessons and timetable. Poll GET day. |
+| OPEN · all other cases | Return empty lessons and timetable with null totals. A failed attempt keeps inputs locked. |
 
 Never log tokens, names, URLs, availability or full solver input or output. An offer records suggested access. It does not establish actual classroom attendance.
 
@@ -402,13 +393,13 @@ Build the next solver request’s history in memory. Only the references in `Run
 
 | Source fields | Destination fields | Mapping / rule |
 | --- | --- | --- |
-| Days partition (newest first, before date) + each Day's Run | Run.priorPublishedRuns | Keep a day only if its Run state is PUBLISHED; skip gaps, failed runs and fallback dates; stop at four. |
+| Days partition (newest first, before date) + each Day's Run | Run.priorPublishedRuns | Keep a day only if its Run state is PUBLISHED; skip gaps, unplanned days and failed runs; stop at four. |
 | Each priorPublishedRuns entry | HistoryDay { date, publishedRunId, children } | date and publishedRunId = the entry's date and runId. Newest first, at most four. |
 | That run's HouseholdResult.outcomes + Lesson.subject | children[childId] = { householdId, required, suggested, outcomes } | outcomes maps each of the four subjects to that child's outcome (subject looked up from the lesson). required = number of non-CANCELLED outcomes; suggested = number of OFFERED outcomes. |
 | Child.joinedOn | Children per HistoryDay | The solver requires each HistoryDay to list exactly the children enrolled on that date. A day's Household Results already contain exactly those children, so a late joiner is simply absent from earlier days. A child with no history starts at zero. |
 | history + today's timetable | Fairness and subject scores | Computed by the solver and recomputed by the checker (squared_v1, stage 4). Only clashes carry forward; BLOCKED does not. |
 
-Use strongly consistent reads. Read each candidate Day’s Run when a pointer exists. Stop after four earlier publications or the end of the available dates. Reject duplicates, wrong run IDs or missing eligible children. Reads, retries and fallback timetables never create history entries.
+Use strongly consistent reads. Read each candidate Day’s Run when a pointer exists. Stop after four earlier publications or the end of the available dates. Reject duplicates, wrong run IDs or missing eligible children. Reads and retries never create history entries.
 
 ## API and run worker
 
@@ -423,15 +414,13 @@ All four routes require HTTPS and a Cognito access token. Verify the token, reso
 
 ### GET day flow
 
-The first GET can include `?calendar=1` to return the account's school dates in `schoolDates`, including on a 404 for a day off. Later requests can omit it.
-
-1. Verify the token, resolve Account and read the pre-created Day. Use strong reads for Day, Run and published household results.
-2. If the current run has expired, apply [expiry recovery](#expiry-recovery-on-get-and-post) even after 09:00. Derive the [day phase](#get-day-phases) from the refreshed state.
-3. Build the role view. Parents see their active children and phone, teachers see their attendance and lessons, and coordinators see counts and marks. Add the published or fallback timetable only as the phase allows. Missing required published data is an integrity error.
+1. Verify the token, resolve Account and read the Day, creating it if missing. Use strong reads for Day, Run and published household results.
+2. If the current run has expired, apply [expiry recovery](#expiry-recovery-on-get-and-post). Derive the [day phase](#get-day-phases) from the refreshed state.
+3. Build the role view. Parents see their active children and phone, teachers see their attendance and lessons, and coordinators see counts and marks. Add the timetable only once published. Missing required published data is an integrity error.
 
 ### Submission flow for PUT
 
-1. Verify the token, role, existing Day, body and service window. For availability, require at least one active child in the caller’s household.
+1. Verify the token, role, Day (created if missing) and body. For availability, require at least one active child in the caller’s household.
 2. Use the [Day check and input Put transaction](#stage-2-daily-inputs). A locked Day rejects both types of save.
 3. Return the saved value and editable state. Refresh with GET after an uncertain response.
 
@@ -473,14 +462,14 @@ Read Day and Run again before continuing. GET refreshes the state and returns th
 
 | Entity / record | Exact fields (name : type) | Meaning / relationship |
 | --- | --- | --- |
-| `Error` | `code: Text; message: Text; runId: ID?` | Safe, actionable code/message; runId only for the coordinator. A calendar request for an unknown day also returns `schoolDates`. |
+| `Error` | `code: Text; message: Text; runId: ID?` | Safe, actionable code/message; runId only for the coordinator. |
 
 | HTTP | Example safe codes / handling |
 | --- | --- |
 | `400` | INVALID_INPUT: malformed date, unknown fields, duplicate/invalid slots or mark. |
 | `401 / 403` | UNAUTHENTICATED / FORBIDDEN: authenticate or correct role. |
-| `404` | NOT_FOUND: unknown date; no unrelated data disclosed. |
-| `409` | WINDOW_CLOSED / TOO_EARLY / RUN_ACTIVE / ALREADY_PUBLISHED: refresh with GET day. |
+| `404` | NOT_FOUND: unknown route. |
+| `409` | WINDOW_CLOSED / RUN_ACTIVE / ALREADY_PUBLISHED: refresh with GET day. |
 | `503` | TEMPORARY_FAILURE. Refresh before retrying. |
 | `500` | INTEGRITY_ERROR: do not publish; investigate. |
 
@@ -532,11 +521,10 @@ Pass `LastEvaluatedKey` back as `ExclusiveStartKey` on each Query until no key r
 | Case | What happens |
 | --- | --- |
 | Clean failure | The worker marks its RUNNING attempt FAILED with a short reason. Retry with a new runId, the same frozen inputs and the same prior publications. |
-| Worker crash or Lambda timeout | The next GET or POST at or after expiry conditionally records FAILED with reason EXPIRED. Earlier partial results stay invisible. GET returns OPEN before 09:00 or FALLBACK from 09:00 if still unpublished. |
+| Worker crash or Lambda timeout | The next GET or POST at or after expiry conditionally records FAILED with reason EXPIRED. Earlier partial results stay invisible. GET returns OPEN with inputs still locked. |
 | Worker never starts | On definite invocation failure, fail the unclaimed run with STAGING_FAILED. A crash between commit and invocation, or a lost event, is resolved by expiry on GET or POST. |
 | Duplicate worker delivery | Even if two workers read RUNNING at once, only one can set workerId from null. The other exits before solving or staging. |
-| Lost POST reply | Refresh the day. Poll while GENERATING and stop on PUBLISHED. In OPEN or FALLBACK, check runStatus before starting or retrying. |
-| Unpublished at 09:00 | Serve the original timetable with absent teachers’ lessons cancelled and no phone plan. The phase is GENERATING during a live attempt and FALLBACK otherwise. |
+| Lost POST reply | Refresh the day. Poll while GENERATING and stop on PUBLISHED. In OPEN, check runStatus before starting or retrying. |
 
 ## Household example
 
@@ -552,7 +540,7 @@ The example uses short labels for readability. The actual run ID is a UUID. Thes
 | 6 Publish & read | Store all eight outcomes for H1, including the two shown, under RUN#D1#R1 / HOUSEHOLD#H1. Once every active household result is verified, the owner publishes R1 with placements and totals. The parent sees both links. Teachers see only their lessons. The coordinator sees the timetable and totals. |
 | 7 History | On a later date, R1 is among the latest published runs. Its HistoryDay lists C1 with ENGLISH OFFERED and C2 with MATHS CLASH (plus their other subjects). Nothing extra is stored for history. |
 
-If siblings share the selected section lesson, credit both children. If S01 is blocked, both outcomes are `BLOCKED` with no allocation or clash. If a teacher is absent, that lesson is `CANCELLED` and excluded from required opportunities. At 09:00 without publication or an active run, H1 receives `FALLBACK` with the original slots and authorized links for active lessons, and null outcomes.
+If siblings share the selected section lesson, credit both children. If S01 is blocked, both outcomes are `BLOCKED` with no allocation or clash. If a teacher is absent, that lesson is `CANCELLED` and excluded from required opportunities.
 
 ## Acceptance tests, runtime and dependencies
 
@@ -567,8 +555,8 @@ If siblings share the selected section lesson, credit both children. If S01 is b
 | Adapter history | A day's history built from the previous day's stored Household Results is accepted; late joiners are absent from earlier days; four days maximum, newest first. |
 | Adapter result | Run.placements contains every lesson with cancelled ones at null slot; Household Results hold every active child's outcomes; Run.totals equals the mapped six counts. |
 | Access floor | With accessLossBps 100: floor = Amax − (required × 100) // 10000; final offered ≥ floor. |
-| Boundary input windows | Parent opens at 18:00 on the previous date, teacher at midnight. Reject both at 08:00. Allow coordinator starts at any time. |
-| Calendar and demo clock | Unknown school dates return 404 on all routes. Test a configured time offset across midnight, 08:00 and 09:00. Both handlers must agree. Zero offset restores real time. |
+| No input windows | Parents and teachers save at any hour, including late on the date itself, until a run starts. Coordinator starts at any time. |
+| Calendar and demo clock | Any valid date opens as a school day exactly once, even under a race. Both handlers must agree on the clock offset. Zero offset restores real time. |
 | Save vs start race | Compete a save against run creation. Either the save commits before the lock and enters the frozen inputs, or it fails. No orphan Run or pointer is possible. |
 | Missing/explicit values | Missing and explicit [] both free, confirmed differs. Missing teacher UNCONFIRMED, scheduled as present. |
 | Absent specialist | One absence in the fully enrolled fixture cancels five lessons and removes 150 child opportunities. Cancelled lessons appear in Run.placements with null slot. |
@@ -582,8 +570,7 @@ If siblings share the selected section lesson, credit both children. If S01 is b
 | Publication | Require the exact active household set and matching outcomes. Commit placements, totals and finishedAt in the same conditional update. Resolve an uncertain reply by reading the Run. |
 | Batch and page boundaries | For 453 households, expect 19 initial batches. Force pagination and unprocessed items. A missing household blocks publication even if another ID keeps the count at 453. |
 | Active enrollment | The small fixture needs three results. If the only child of one full-fixture household has yet to join, expect 452 household results. Include households with zero offers. |
-| 09:00 fallback | At 09:00 without publication, show the original timetable. Keep GENERATING during an active run and use FALLBACK otherwise. Cancel absent teachers’ lessons and omit their links. Keep normal role restrictions. No allocations, outcomes, totals or history entry. |
-| Phase | Return OPEN, GENERATING, PUBLISHED or FALLBACK. A published schedule remains authoritative after 09:00. OPEN after failure never reopens submissions. |
+| Phase | Return OPEN, GENERATING or PUBLISHED. No lessons before publication. OPEN after failure never reopens submissions. |
 | Privacy | Parent cannot read another household; teacher only own lessons; coordinator no links or household data; joinUrl and names never in solver input or logs. |
 | Full-scale sizing and performance | Measure largest item, Household Result writes, history reads, solver time per stage, checker and publish against expiresAt; document actual results. |
 
@@ -605,4 +592,4 @@ If siblings share the selected section lesson, credit both children. If S01 is b
 - **Time.** All five stages share the request budget. The compact backend policy chooses six workers. A complete timetable is `OPTIMAL` when every stage proved optimality and `FEASIBLE` otherwise, in both backend and extended v1. The worker accepts both.
 - **Checker.** `scheduling_engine.checker.check` recomputes every constraint, outcome, total and score independently and accepts stages that are `OPTIMAL` or `FEASIBLE`.
 
-**Publication rule.** Only the worker that claims the run may stage its results. Publish only after independent validation and verification of every active household. If nothing is published at 09:00 IST and no unexpired attempt is running, return `FALLBACK`. Only published outcomes feed future fairness scores.
+**Publication rule.** Only the worker that claims the run may stage its results. Publish only after independent validation and verification of every active household. Only published outcomes feed future fairness scores.

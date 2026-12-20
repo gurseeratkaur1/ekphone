@@ -11,7 +11,7 @@ from backend import api, store as storage
 from backend.store import Conflict, Store, pack, run_pk
 
 DATASET, DAY = "D1", "2026-12-21"
-EVENING = datetime(2026, 12, 20, 14, 30, tzinfo=timezone.utc)  # 20:00 IST, parent window open
+EVENING = datetime(2026, 12, 20, 14, 30, tzinfo=timezone.utc)  # 20:00 IST
 RUN = dict(datasetId=DATASET, date=DAY, runId="r1", state="RUNNING", workerId=None,
            startedAt="2026-12-20T14:00:00.000Z", expiresAt="2026-12-20T14:14:00.000Z",
            finishedAt=None, failureReason=None, priorPublishedRuns=[], placements=[], totals=None)
@@ -190,7 +190,6 @@ def server(db, monkeypatch):
     s, reader, writer = db
     monkeypatch.setattr(api, "Store", lambda: s)
     monkeypatch.setattr(api, "now", lambda: EVENING)
-    monkeypatch.setattr("backend.views.now", lambda: EVENING, raising=False)
     return reader, writer
 
 
@@ -225,3 +224,32 @@ def test_api_storage_failure_is_temporary(server):
     reader.add_client_error("get_item", "ProvisionedThroughputExceededException")
     reply = api.api(_event(api.GET), None)
     assert reply["statusCode"] == 503 and json.loads(reply["body"])["code"] == "TEMPORARY_FAILURE"
+
+
+def test_any_date_opens_as_a_school_day(db):
+    s, reader, writer = db
+    reader.add_response("get_item", {})
+    writer.add_response("put_item", {}, {"TableName": "table", "Item": day_row()["Item"],
+                                         "ConditionExpression": "attribute_not_exists(PK)"})
+    assert api.calendar(s, DATASET, DAY) == {"datasetId": DATASET, "date": DAY, "runId": None}
+
+
+def test_opening_a_day_twice_keeps_the_first_record(db):
+    s, reader, writer = db
+    reader.add_response("get_item", {})
+    writer.add_client_error("put_item", "ConditionalCheckFailedException")
+    reader.add_response("get_item", day_row("r1"))
+    assert api.calendar(s, DATASET, DAY)["runId"] == "r1"
+
+
+def test_parent_can_answer_late_on_the_day_itself(server, monkeypatch):
+    reader, writer = server
+    monkeypatch.setattr(api, "now", lambda: datetime(2026, 12, 21, 17, 0, tzinfo=timezone.utc))  # 22:30 IST
+    reader.add_response("get_item", _account("PARENT", home="H1"))
+    reader.add_response("get_item", day_row())
+    reader.add_response("query", {"Items": [row(f"CONFIG#{DATASET}", "CHILD#c1", childId="c1",
+                                                householdId="H1", joinedOn="2026-01-01")]})
+    writer.add_response("transact_write_items", {})
+    reply = api.api(_event(api.PHONE, body=json.dumps({"blockedSlots": ["S01"]})), None)
+    assert reply["statusCode"] == 200
+    assert json.loads(reply["body"]) == {"blockedSlots": ["S01"], "confirmed": True, "editable": True}

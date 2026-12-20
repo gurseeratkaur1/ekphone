@@ -10,7 +10,7 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from .domain import (SLOTS, encode, fields, instant, now,
-                     run_status, valid_date, valid_id, window)
+                     run_status, valid_date, valid_id)
 from .store import STORAGE_ERRORS, Conflict, Store
 from .views import day_view, phone, teacher_mark
 
@@ -23,9 +23,8 @@ ERRORS = {
     "INVALID_INPUT": (400, "Check the school date and request fields."),
     "UNAUTHENTICATED": (401, "Sign in with a valid access token."),
     "FORBIDDEN": (403, "This account cannot perform that action."),
-    "NOT_FOUND": (404, "School day or route not found."),
-    "WINDOW_CLOSED": (409, "The window is closed. Refresh the school day."),
-    "TOO_EARLY": (409, "The window has not opened yet."),
+    "NOT_FOUND": (404, "Route not found."),
+    "WINDOW_CLOSED": (409, "The school has started planning this day. Refresh the school day."),
     "RUN_ACTIVE": (409, "A run is in progress. Refresh the school day."),
     "ALREADY_PUBLISHED": (409, "The schedule has already been published."),
     "TEMPORARY_FAILURE": (503, "Refresh the school day before retrying."),
@@ -87,10 +86,8 @@ def body_for(event, route):
 
 
 def calendar(store, dataset, day):
-    pointer = store.day(dataset, day)
-    if pointer is None:
-        raise Problem("NOT_FOUND")
-    return pointer
+    # Every date is a school day: its record is made the first time anyone opens it.
+    return store.day(dataset, day) or store.open_day(dataset, day)
 
 
 def latest(store, dataset, day, pointer):
@@ -100,20 +97,18 @@ def latest(store, dataset, day, pointer):
         store.expire(run, instant(current))
         # Re-read: our expiry, a publication that committed first, or a newer run.
         run = store.run(dataset, day, calendar(store, dataset, day)["runId"])
-    return run, current
+    return run
 
 
-def check_window(role, day, locked=False):
-    current = now()
-    error = "WINDOW_CLOSED" if locked else window(role, day, current)
-    if error:
-        raise Problem(error)
-    return current
+def check_open(pointer):
+    # Answers stay open at any hour until the coordinator starts a plan.
+    if pointer["runId"] is not None:
+        raise Problem("WINDOW_CLOSED")
 
 
 def save(store, account, day, pointer, body):
     dataset, role = account["datasetId"], account["role"]
-    check_window(role, day, pointer["runId"] is not None)
+    check_open(pointer)
     if role == "PARENT":
         home = account["householdId"]
         if not any(c["householdId"] == home and c["joinedOn"] <= day
@@ -126,15 +121,13 @@ def save(store, account, day, pointer, body):
         if not record or record["teacherId"] != teacher:
             raise Problem("FORBIDDEN")
         sk, row = "MARK#" + teacher, dict(body, teacherId=teacher)
-    row["updatedAt"] = instant(check_window(role, day))
+    row["updatedAt"] = instant(now())
     try:
         store.save(dataset, day, sk, row)
     except Conflict:
-        pointer = calendar(store, dataset, day)
-        check_window(role, day, pointer["runId"] is not None)
+        check_open(calendar(store, dataset, day))
         raise Problem("TEMPORARY_FAILURE")
-    editable = window(role, day, now()) is None
-    return phone(row, editable) if role == "PARENT" else teacher_mark(row["mark"], editable)
+    return phone(row, True) if role == "PARENT" else teacher_mark(row["mark"], True)
 
 
 def can_start(run):
@@ -170,7 +163,7 @@ def start(store, dataset, day, previous):
     try:
         store.start(run, previous["runId"] if previous else None)
     except Conflict:
-        latest_run, _ = latest(store, dataset, day, calendar(store, dataset, day))
+        latest_run = latest(store, dataset, day, calendar(store, dataset, day))
         can_start(latest_run)
         raise Problem("TEMPORARY_FAILURE", latest_run["runId"] if latest_run else None)
     invoke(store, run)
@@ -179,7 +172,6 @@ def start(store, dataset, day, previous):
 
 def api(event, context):
     account = None
-    dates = None
     try:
         route = event.get("routeKey")
         if route not in ROLES:
@@ -190,19 +182,14 @@ def api(event, context):
         day = (event.get("pathParameters") or {}).get("date")
         if not valid_date(day):
             raise Problem("INVALID_INPUT")
-        if route == GET and (event.get("queryStringParameters") or {}).get("calendar") == "1":
-            dates = [date for date, _ in store.query(f"DAYS#{dataset}")]
         pointer = calendar(store, dataset, day)
         body = body_for(event, route)
         if route in (PHONE, MARK):
             return reply(200, save(store, account, day, pointer, body))
-        run, current = latest(store, dataset, day, pointer)
+        run = latest(store, dataset, day, pointer)
         if route == START:
             return reply(202, start(store, dataset, day, run))
-        view = day_view(store, account, day, run, current)
-        if dates is not None:
-            view["schoolDates"] = dates
-        return reply(200, view)
+        return reply(200, day_view(store, account, day, run))
     except Problem as error:
         code = error.code
         run_id = error.run_id if account and account["role"] == "COORDINATOR" else None
@@ -211,7 +198,4 @@ def api(event, context):
     except Exception:
         code, run_id = "INTEGRITY_ERROR", None
     status, message = ERRORS[code]
-    body = {"code": code, "message": message, "runId": run_id}
-    if dates is not None and code == "NOT_FOUND":
-        body["schoolDates"] = dates
-    return reply(status, body)
+    return reply(status, {"code": code, "message": message, "runId": run_id})

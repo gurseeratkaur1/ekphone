@@ -1,5 +1,5 @@
-"""Role projections. Only a published run or the fallback can expose lessons."""
-from .domain import active, fields, nine, require, run_status, window
+"""Role projections. Only a published run can expose lessons."""
+from .domain import active, fields, require, run_status
 from .results import by_section, check_household
 from .store import run_pk
 
@@ -13,24 +13,17 @@ def teacher_mark(mark, editable):
     return {"mark": mark, "editable": editable}
 
 
-def phase_for(day, run, current):
+def phase_for(run):
     if run and run["state"] == "PUBLISHED":
         return "PUBLISHED"
     if run and run["state"] == "RUNNING":
         return "GENERATING"
-    if current >= nine(day):
-        return "FALLBACK"
     return "OPEN"
 
 
-def schedule(lessons, phase, run, marks):
-    if phase == "PUBLISHED":
-        # Verified before publication. A missing lesson still fails in lesson_view (KeyError -> 500).
-        return {p["lessonId"]: p["slotId"] for p in run["placements"]}
-    if phase == "FALLBACK":
-        return {l["lessonId"]: None if marks.get(l["teacherId"]) == "ABSENT"
-                else l["originalSlot"] for l in lessons}
-    return {}
+def schedule(run):
+    # Verified before publication. A missing lesson still fails in lesson_view (KeyError -> 500).
+    return {p["lessonId"]: p["slotId"] for p in run["placements"]} if phase_for(run) == "PUBLISHED" else {}
 
 
 def lesson_view(lesson, slots, coordinator=False):
@@ -78,15 +71,13 @@ def parent_view(store, account, day, children, lessons, slots, run, editable):
     return data
 
 
-def day_view(store, account, day, run, current):
+def day_view(store, account, day, run):
     dataset, role = account["datasetId"], account["role"]
     school = store.config(dataset)
     children, lessons = active(school["CHILD"], day), school["LESSON"]
     teachers = {t["teacherId"]: t for t in school["TEACHER"]}
-    phase = phase_for(day, run, current)
-    # Families keep the usual timetable while a late plan is still being made.
-    fallback = phase == "FALLBACK" or (phase == "GENERATING" and current >= nine(day))
-    editable = run is None and window(role, day, current) is None
+    phase = phase_for(run)
+    editable = run is None  # Open at any hour until the coordinator starts a plan.
     phones, marks = {}, {}
     if role == "COORDINATOR":
         phones, marks = store.inputs(dataset, day)
@@ -96,9 +87,7 @@ def day_view(store, account, day, run, current):
         if row:
             require(row["teacherId"] == teacher and row["mark"] in ("PRESENT", "ABSENT"))
             marks[teacher] = row["mark"]
-    elif fallback:
-        _, marks = store.inputs(dataset, day, marks_only=True)
-    slots = schedule(lessons, "FALLBACK" if fallback else phase, run, marks)
+    slots = schedule(run)
     if role == "PARENT":
         data = parent_view(store, account, day, children, lessons, slots, run, editable)
     elif role == "TEACHER":

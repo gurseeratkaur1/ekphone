@@ -2,7 +2,7 @@
 import json
 import os
 import re
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -45,21 +45,6 @@ def valid_date(value):
 
 def valid_id(value):
     return isinstance(value, str) and bool(re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value))
-
-
-def nine(day):
-    return datetime.combine(date.fromisoformat(day), time(9), IST)
-
-
-def window(role, day, current):
-    if role == "COORDINATOR":
-        return None  # The coordinator may make the plan at any time.
-    until = nine(day) - current
-    if until > timedelta(hours=15 if role == "PARENT" else 9):
-        return "TOO_EARLY"
-    if until <= timedelta(hours=1):
-        return "WINDOW_CLOSED"
-    return None
 
 
 def normalize_numbers(value):

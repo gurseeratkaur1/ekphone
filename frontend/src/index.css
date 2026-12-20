@@ -142,7 +142,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .now .primary:hover:enabled { background: #e4ebfa; }
 
 /* Day list */
-.day-list > li, .day-list .same li { display: flex; align-items: center; gap: .75rem; min-height: 66px; padding: .45rem 0; border-bottom: 1px solid var(--line); }
+.day-list > li { display: flex; align-items: center; gap: .75rem; min-height: 66px; padding: .45rem 0; border-bottom: 1px solid var(--line); }
 .day-list > li.lunch { justify-content: center; min-height: 38px; padding: 0; color: var(--muted); font-size: .87rem; background: var(--paper); border: 0; border-radius: 10px; margin: .4rem 0; }
 .day-list .t { width: 3.1rem; flex: none; font-weight: 650; font-variant-numeric: tabular-nums; font-size: .98rem; line-height: 1.2; }
 .day-list .t small { margin: 0; font-size: .78rem; font-weight: 500; }
@@ -174,16 +174,11 @@ body:has(dialog[open]) { overflow: hidden; }
 /* Notices; the no-plan day groups clashing classes */
 .notice { color: #6b4a35; background: var(--away-tint); padding: .9rem 1rem; border-radius: 14px; margin-bottom: 1rem; font-size: .93rem; line-height: 1.45; }
 .notice b { display: block; color: var(--away); font-size: 1rem; margin-bottom: .1rem; }
-.day-list > li.same { display: block; border: 2px solid #e7b48f; border-radius: 16px; padding: .2rem .8rem; margin: .5rem 0; }
-.same > p { color: var(--away); font-weight: 700; font-size: .85rem; padding-top: .5rem; }
-.same li:last-child { border-bottom: 0; }
-.same .t { display: none; }
 .error, .progress { color: #942921; background: #fff1ef; padding: 1rem; border-radius: 12px; }
 .progress { background: var(--tint); color: var(--blue); margin-bottom: 1rem; }
 .progress h2 { font-size: 1.1rem; }
 .empty { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 3rem 0; }
 .empty > svg { color: var(--blue); width: 32px; height: 32px; margin-bottom: 1rem; }
-.waiting { margin-top: 1.2rem; font-size: .91rem; color: var(--muted); }
 
 /* Questions: phone-away times and teacher attendance */
 .ask > h2 { font-size: 1.45rem; }

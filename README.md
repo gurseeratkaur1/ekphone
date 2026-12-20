@@ -46,7 +46,7 @@ The [750-pupil benchmark](scheduling_engine/README.md#benchmark-the-solver) runs
 
 Copy [full.example.json](infra/full.example.json) into the ignored `local/` directory as `school.json`. Create `local/` if needed. Set the dates and usernames for this deployment and fill in the empty `joinHost`. Use `meet.example.com` for a preview with no video call.
 
-- List only permitted school dates in `schoolDates`. Omit holidays. Set `joinedOn` for the full roster. Optional `enrollment` maps individual child IDs to planned joining dates.
+- `schoolDates` lists dates to create up front. Every other date opens as a school day the first time someone views it. Set `joinedOn` for the full roster. Optional `enrollment` maps individual child IDs to planned joining dates.
 - For a new roster, `teacherNames` maps teacher IDs to display names. Only the coordinator receives this list. The web app shows fictional names for generated parent usernames (`parent-h1` through `parent-h453`), student labels and teacher placeholders, independently of the clock. Existing profile and roster names take precedence.
 - The full generator fills 25 sections of 30 pupils (`CLASS_SIZE` in `fixtures.py`) and 453 households, including the eight same-section sibling pairs. It assigns five specialists per subject, one per grade, rotating the original slots across sections. IDs are `C0001`–`C0750`, `H1`–`H453`, `T<subject number><grade>` and `L<section>_<subject number>`. Subject numbers follow English, Hindi, Maths and Environmental Studies in that order.
 - Set `joinHost` to the approved lowercase hostname. By default the link is `https://<joinHost>/<lessonId>`. Optional `joinUrls` maps lesson IDs to exact HTTPS links on that host. Only lessons sharing one teacher or one section may reuse a URL. The signed-in app opens a classroom preview for placeholder hosts. The homepage timetable is a static illustration.
@@ -114,7 +114,7 @@ The public example works without seeding. Signed-in use requires a school, dates
 
 The seeder validates the roster and original timetable, compares existing configuration rows, then adds missing records, dates and account mappings. Rerun the same configuration after an interruption. Existing day locks and runs are preserved. Changed rosters, policies or links need a new dataset ID. Use distinct usernames for new account mappings.
 
-For synthetic demo data only, choose an unlocked date in the seeded dataset. Replace the sample dataset and date below before running. This writes random busy times to DynamoDB for households without answers. It bypasses the parent submission window.
+For synthetic demo data only, choose a date with no plan started. Replace the sample dataset and date below before running. This writes random busy times to DynamoDB for households without answers.
 
 ```sh
 .venv/bin/python demo.py D1 2026-12-21 --stack "$STACK_NAME"
@@ -137,14 +137,14 @@ npm run dev                  # http://localhost:3000
 - Port 3000 and `/callback` must match the stack's `CallbackUrl` (`http://localhost:3000/callback`).
 - Sign-in uses the Cognito Hosted UI (authorization code + PKCE). The role comes from the account created by `seed.py`.
 - The API sends no CORS headers, so the browser calls `/v1/...` on port 3000 and Vite forwards it to `VITE_API_BASE`.
-- Time windows (IST): parents mark busy times from 18:00 the day before until 08:00; teachers confirm attendance 00:00–08:00; the coordinator can make the plan at any time, which closes input for that date. From 09:00 the original timetable applies until a plan is published, including while a late plan is still being made.
+- Every date is a school day, and there are no time windows. Parents mark busy times and teachers confirm attendance at any hour until the coordinator makes the plan, which closes input for that date. Families see lessons once the plan is published.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
 | Sign-in fails or redirects to the wrong page | Verify the client ID, domain, browser origin and registered callback. Use `http://localhost:3000` for local development. Sign in again after a 401. For a 403, check the account mapping and assigned role. |
-| No school day or unexpected cutoff | Check the seeded dates, selected date and IST clock. Keep the frontend, API and worker offsets identical and fixed throughout a run. |
+| Wrong date or answers closed | Check the selected date and IST clock. Answers close once the coordinator starts a plan. Keep the frontend, API and worker offsets identical and fixed throughout a run. |
 | A save or start has an uncertain result | Refresh the day before retrying. A 202 means the API accepted the run. Poll while `GENERATING`. Only the coordinator can retry a failed run. |
 | A run appears stuck | Check the worker’s CloudWatch logs by run ID for status and stage timings. If the worker never finished, a GET or POST after the 14-minute deadline marks the run expired. A retry uses the frozen inputs. |
 | Deployment fails | Check the selected profile and region, CloudFormation stack events, Cognito domain availability and Lambda memory quota. For a frontend-only change, use the release steps above. |

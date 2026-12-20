@@ -1,6 +1,6 @@
 """Backend, solver, checker and public walkthrough contract tests."""
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import timedelta
 import json
 from pathlib import Path
 from uuid import uuid4
@@ -9,7 +9,7 @@ import pytest
 
 
 from backend import results, views, worker
-from backend.domain import IST, instant, now
+from backend.domain import instant, now
 from fixtures import build
 from scheduling_engine import exchange
 from showcase import TARGET, example_school
@@ -24,8 +24,8 @@ class MemorySchool:
     def config(self, dataset):
         return self.school
 
-    def inputs(self, dataset, date, marks_only=False):
-        return ({} if marks_only else self.phones), self.marks
+    def inputs(self, dataset, date):
+        return self.phones, self.marks
 
     def results(self, dataset, run_id):
         return self.rows[run_id].values()
@@ -73,7 +73,7 @@ def test_history_and_authorized_views_across_weekend():
 
     def view(role, **keys):
         account = dict(datasetId="three_families", role=role, **keys)
-        return views.day_view(db, account, run["date"], run, now())["data"]
+        return views.day_view(db, account, run["date"], run)["data"]
 
     parent = view("PARENT", householdId="H2")
     assert {c["displayName"] for c in parent["children"]} == {"Arjun", "Isha"}
@@ -135,23 +135,20 @@ def test_walkthrough():
     assert data["cases"]["10011"]["accessible"] == 17
 
 
-def test_late_run_keeps_the_usual_timetable_and_links():
+def test_answers_stay_open_until_a_plan_starts_and_no_lessons_show_before_publication():
     db = MemorySchool(example_school())
-    db.marks = {"T3": "ABSENT"}
-    run = dict(datasetId="three_families", date="2026-12-21", runId="r1", state="RUNNING", totals=None,
-               startedAt="2026-12-21T03:50:00.000Z", finishedAt=None, failureReason=None)
+    running = dict(datasetId="three_families", date="2026-12-21", runId="r1", state="RUNNING", totals=None,
+                   startedAt="2026-12-21T10:50:00.000Z", finishedAt=None, failureReason=None)
 
-    def view(role, hour, **keys):
-        account = dict(datasetId="three_families", role=role, **keys)
-        return views.day_view(db, account, "2026-12-21", run, datetime(2026, 12, 21, hour, 30, tzinfo=IST))
+    def view(role, run, **keys):
+        return views.day_view(db, dict(datasetId="three_families", role=role, **keys), "2026-12-21", run)
 
-    before = view("PARENT", 8, householdId="H2")
-    assert before["phase"] == "GENERATING" and before["data"]["lessons"] == []
-    late = view("PARENT", 9, householdId="H2")
-    assert late["phase"] == "GENERATING" and late["data"]["lessons"]
-    assert all(bool(l["joinUrl"]) == bool(l["slotId"]) for l in late["data"]["lessons"])
-    teacher = view("TEACHER", 9, teacherId="T3")["data"]["lessons"]
-    assert teacher and all(l["status"] == "CANCELLED" and l["joinUrl"] is None for l in teacher)
+    parent, teacher = view("PARENT", None, householdId="H2"), view("TEACHER", None, teacherId="T3")
+    assert parent["phase"] == "OPEN" and parent["data"]["phone"]["editable"] and parent["data"]["lessons"] == []
+    assert teacher["data"]["attendance"]["editable"] and teacher["data"]["lessons"] == []
+    parent, teacher = view("PARENT", running, householdId="H2"), view("TEACHER", running, teacherId="T3")
+    assert parent["phase"] == "GENERATING" and not parent["data"]["phone"]["editable"]
+    assert parent["data"]["lessons"] == [] and not teacher["data"]["attendance"]["editable"]
 
 
 def test_meeting_link_cannot_serve_two_classes_that_may_overlap():
