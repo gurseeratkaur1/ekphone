@@ -283,7 +283,7 @@ dialog [aria-current] { color: var(--blue); font-weight: 600; }
 .intro h1 span { color: var(--blue); }
 .intro-copy > p { max-width: 34ch; font-size: clamp(1rem, 1.4vw, 1.15rem); margin: 1rem 0 1.4rem; }
 .intro-copy .primary { padding: 0 1.6rem; display: inline-flex; }
-.sample-link { display: flex; align-items: center; gap: .4rem; min-height: 44px; width: fit-content; color: var(--blue); font-weight: 600; font-size: .95rem; margin-top: .4rem; }
+.sample-link { display: flex; align-items: center; gap: .4rem; min-height: 44px; width: fit-content; color: var(--blue); font-weight: 600; font-size: .95rem; margin: .4rem 0 0 1.6rem; }
 .steps { grid-area: steps; align-self: end; margin-top: 1.6rem; max-width: 500px; border-top: 1px solid var(--line); }
 .steps li { display: flex; gap: 1rem; padding: .85rem 0; border-bottom: 1px solid var(--line); }
 .steps li > span { width: 6.2rem; flex: none; font-weight: 700; color: var(--blue); font-size: .93rem; }
