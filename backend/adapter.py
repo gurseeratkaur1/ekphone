@@ -1,4 +1,4 @@
-"""Integration boundary for the teammate-owned v1 contracts."""
+"""Build the solver request from stored records, and check the result before publication."""
 
 from .domain import normalize_numbers
 

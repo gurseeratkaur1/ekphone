@@ -115,7 +115,7 @@ class SolveInput(DailyInputs):
 
 def freeze_input(day: DailyInputs, *, run_id: UUID, history: tuple[HistoryDay, ...],
                  policy: WirePolicy, budget_ms: int) -> SolveInput:
-    """Build the same immutable request for T2 and T4 from T1's scoped records."""
+    """Build the immutable request that the solver and checker both receive from the backend's scoped records."""
     data = wire_dict(day)
     data.update(schemaVersion=1, runId=str(run_id), history=[wire_dict(row) for row in history],
                 policy=wire_dict(policy), budgetMs=budget_ms)

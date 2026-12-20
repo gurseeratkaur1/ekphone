@@ -447,7 +447,7 @@ Resolve expiry first. Evaluate the following rows in order. The phase is indepen
 | Phase and condition | What GET day returns |
 | --- | --- |
 | PUBLISHED · current Run published | Return the checked result for the caller’s role, including after 09:00. |
-| GENERATING · unexpired RUNNING attempt | Return the current run status. Lessons and timetable are empty, totals null. Poll GET day. |
+| GENERATING · unexpired RUNNING attempt | Return the current run status, totals null. Poll GET day. Before 09:00 lessons and timetable are empty. From 09:00 return the FALLBACK timetable and links until the run finishes, so families can still join classes. |
 | FALLBACK · unpublished at or after 09:00 | Use originalSlot. Cancel lessons of absent teachers with null slot and link. Give active links only to authorized parents and teachers. Outcomes and totals are null. Families choose who uses the phone. Nothing is published or added to history. |
 | OPEN · all other cases before 09:00 | Return empty lessons and timetable with null totals. A failed attempt keeps inputs locked. |
 
@@ -649,7 +649,7 @@ If siblings share the selected section lesson, credit both children. If S01 is b
 | Setting | Value |
 | --- | --- |
 | `api handler` | Timeout 29 seconds (under API Gateway's 30-second limit); default memory. |
-| `runWorker handler` | Timeout 900 seconds; memory 10,240 MB (6 vCPUs); asynchronous retries 0. |
+| `runWorker handler` | Timeout 900 seconds; memory 10,240 MB (6 vCPUs) by design, 3,008 MB while the Mumbai account limit applies (the deploy default); asynchronous retries 0. |
 | `DEMO_OFFSET_SECONDS` | Signed integer, default 0. Configure the same value on api and runWorker in the demo environment only. |
 | `expiresAt` | startedAt + 14 minutes. |
 | `RESERVE_MS` | 60,000: time kept after solving for checking, saving and publishing. |

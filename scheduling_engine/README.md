@@ -36,25 +36,23 @@ The time budget is shared by all five stages. You can send up to 120,000 ms. We 
 
 ## Run it
 
-Use Python 3.11 or newer. These commands were tested with Python 3.13 on Windows. Run them from the repository root.
+Use Python 3.11 or newer. Run these from the repository root.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r scheduling_engine/requirements-dev.txt
-.\.venv\Scripts\python.exe -m scheduling_engine                 # small six-child demo
-.\.venv\Scripts\python.exe -m scheduling_engine.exchange scheduling_engine/contracts_v1/all_present.input.json
-.\.venv\Scripts\python.exe -m pytest -q scheduling_engine/tests
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r scheduling_engine/requirements-dev.txt
+.venv/bin/python -m scheduling_engine                 # small six-child demo
+.venv/bin/python -m scheduling_engine.exchange scheduling_engine/contracts_v1/all_present.input.json
+.venv/bin/python -m pytest -q scheduling_engine/tests
 ```
 
-To time a big request and check its result:
+To time a backend-format request and check its result (`--run WORKERS MS` can repeat; `--save FILE` keeps the timings):
 
-```powershell
-.\.venv\Scripts\python.exe -m scheduling_engine.school_benchmark benchmarks/school-750/SolveInput-750.json --run 6 60000
+```sh
+.venv/bin/python -m scheduling_engine.school_benchmark scheduling_engine/contracts_v1/backend_sample.input.json --run 6 60000
 ```
 
-The [benchmarks folder](../benchmarks/README.md) has the 750-pupil results and the comparison with the backend branch.
-
-## For the backend and checker teams
+## Using the engine from the backend
 
 - **Integration guide:** [contracts_v1/README.md](contracts_v1/README.md) covers the JSON formats, examples and the input digest.
 - **Entry point:** call `exchange.solve(request)` to solve.
