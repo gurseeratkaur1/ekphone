@@ -17,7 +17,7 @@ def demo_history() -> tuple[HistoryDay, ...]:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--daily", action="store_true", help="use the Step 2 Maths absence")
+    parser.add_argument("--daily", action="store_true", help="include the Maths teacher’s absence")
     parser.add_argument("--json", action="store_true", help="print the result with history")
     args = parser.parse_args()
     day = example() if args.daily else all_present()

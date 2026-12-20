@@ -1,4 +1,4 @@
-"""Step 3: reconstruct lesson and phone use independently of CP-SAT variables."""
+"""Reconstruct lesson and phone use independently of CP-SAT variables."""
 
 from collections import Counter, defaultdict
 from itertools import product

@@ -1,4 +1,4 @@
-"""Generate local JSON Schemas and synthetic T1/T4 examples. No checker approval is fabricated."""
+"""Generate JSON schemas and synthetic solver examples."""
 
 import json
 from pathlib import Path

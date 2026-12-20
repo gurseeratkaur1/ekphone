@@ -7,8 +7,8 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from scheduling_engine.daily import IST, Duty, InputError, LocalDay, Phone, prepare_day
-from scheduling_engine.daily_demo import example
+from scheduling_engine.daily import Duty, Phone, prepare_day
+from scheduling_engine.daily_demo import IST, InputError, LocalDay, example
 from scheduling_engine.common import SLOT_IDS
 from scheduling_engine.school import School, load_school
 

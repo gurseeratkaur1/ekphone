@@ -1,4 +1,4 @@
-"""Build the public three-family walkthrough from checked, synthetic T2 plans."""
+"""Build the public three-family walkthrough from checked, synthetic plans."""
 from itertools import product
 import json
 from pathlib import Path

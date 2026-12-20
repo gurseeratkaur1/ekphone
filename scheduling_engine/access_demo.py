@@ -22,7 +22,7 @@ def all_present():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--daily", action="store_true", help="use Step 2's Maths absence and phone blocks")
+    parser.add_argument("--daily", action="store_true", help="include the Maths teacher’s absence and phone blocks")
     parser.add_argument("--json", action="store_true", help="print the ACCESS result as JSON")
     args = parser.parse_args()
     day = example() if args.daily else all_present()

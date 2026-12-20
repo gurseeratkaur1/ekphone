@@ -100,7 +100,7 @@ def summarize(day: DailyInputs, history: tuple[HistoryDay, ...]) -> dict[str, Pr
 
 
 def counts_for_day(day: DailyInputs, outcomes: Iterable[ChildOutcome]) -> dict[str, DailyCount]:
-    """Today's counts only. T1 persists checked results only on successful publication."""
+    """Compute one day of per-child counts from checked outcomes."""
     tasks = {l.lesson_id: l for l in day.lessons}
     pupils = {p.child_id: p for p in day.pupils}
     by_child = defaultdict(dict)

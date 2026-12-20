@@ -20,19 +20,9 @@ The solver works through five goals in order. Each goal keeps the results of the
 
 ## What the result means
 
-Every stage ends as either:
+A timetable is `OPTIMAL` if the solver proved all five stage values. A `FEASIBLE` timetable satisfies the constraints but has at least one unproven stage. The worker can publish either after independent validation. A failed solve has no timetable. Inspect `failure.phase` and `failure.code` for the reason.
 
-- **OPTIMAL**: the solver proved this is the best possible value.
-- **FEASIBLE**: a valid timetable was found in time, but it isn't proven to be the best.
-
-If the solver finds a complete timetable in time, it returns it, even if some stages are only FEASIBLE. The independent checker recounts everything, and a checked timetable can be published. If no complete timetable is found in time, the response is `TIMEOUT` or `INCOMPLETE` and contains no timetable.
-
-- **Backend format:** the response status is `OPTIMAL` when all five stages are proven and `FEASIBLE` otherwise, the same as the extended format. The backend worker accepts both.
-- **Extended format:** the status is `OPTIMAL` only when all five stages are proven, and `FEASIBLE` otherwise.
-
-In both formats, `output.proven_optimal` and the stage statuses tell you exactly what was proven.
-
-The time budget is shared by all five stages. You can send up to 120,000 ms. We recommend 60,000 ms with six workers.
+All stages share one budget. The worker normally allows 60 seconds with six solver threads. It allows 15 seconds when there are no prior publications in the request, no absences and no blocked slots. Direct calls to `solve_fair` default to 60 seconds. The engine caps explicit budgets at 120 seconds. [Request formats](contracts_v1/README.md#two-request-formats) explain how validation handles larger values.
 
 ## Run it
 
@@ -46,11 +36,18 @@ python3 -m venv .venv
 .venv/bin/python -m pytest -q scheduling_engine/tests
 ```
 
-To time a backend-format request and check its result (`--run WORKERS MS` can repeat; `--save FILE` keeps the timings):
+## Benchmark the solver
+
+Run the six-pupil example first. The second command generates the full school in memory with 750 pupils, 453 phones, 20 teachers and 3,000 required child-lessons. Both use the compact backend format and run locally without AWS.
 
 ```sh
 .venv/bin/python -m scheduling_engine.school_benchmark scheduling_engine/contracts_v1/backend_sample.input.json --run 6 60000
+.venv/bin/python -m scheduling_engine.school_benchmark --full --run 6 60000
 ```
+
+The full benchmark uses seed 11 to assign zero to four busy slots per phone, no teacher absences and no history. The inputs repeat, but solver timing and tied assignments can vary. Look for `passed: true`, `childrenChecked: 750` and `alteredScoreRejected: true` in the JSON. `elapsedMs` measures solving. `checkAndPrepareMs` measures validation. Neither includes DynamoDB or Lambda startup.
+
+Repeat `--run WORKERS MS` to compare budgets in one process. Add `--save FILE` to write the aggregate report. The local submission rehearsal in `daily_demo.py` has its own 08:00–09:00 freeze window. The deployed coordinator can start at any time.
 
 ## Using the engine from the backend
 

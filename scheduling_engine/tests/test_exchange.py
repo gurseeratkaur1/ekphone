@@ -1,4 +1,4 @@
-"""T1/T2/T4 integration boundary. The test double is not an independent checker."""
+"""Check request and result transport with a stub checker."""
 
 import hashlib
 import json

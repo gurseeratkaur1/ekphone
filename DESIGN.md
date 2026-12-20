@@ -1,10 +1,10 @@
 # EkPhone backend implementation design
 
-Hackathon MVP · 19 December 2026 · Asia/Kolkata
+Hackathon MVP · Asia/Kolkata
 
 Build the backend for 750 students in 25 sections sharing 453 household phones. Publish one independently checked schedule for each school date. If there is no publication at 09:00 IST, serve the original timetable with absent teachers’ lessons cancelled.
 
-**Implementation scope.** The backend owns the four HTTP routes, the asynchronous worker, DynamoDB storage, the solver adapter, publication and role-specific responses. `scheduling_engine/` contains the T2 solver and `scheduling_engine/checker.py` provides `check(request, output)`; both run in the worker. See [solver and checker status](#solver-and-checker-status).
+**Implementation scope.** The backend owns the four HTTP routes, the asynchronous worker, DynamoDB storage, the solver adapter, publication and role-specific responses. `scheduling_engine/` contains the solver and `scheduling_engine/checker.py` provides `check(request, output)`; both run in the worker. See [solver and checker status](#solver-and-checker-status).
 
 ## Architecture at a glance
 
@@ -34,7 +34,7 @@ One Python container image provides two Lambda handlers. The `api` handler accep
 | Blocks / lunch | 10 / 12:45–13:15 | Same |
 | Prior published school days | Up to 4 | Same |
 
-The full fixture has 199 single-child households, 203 two-child households in different sections, eight two-child households in the same section and 43 three-child households in different sections. Together they account for `199 + 406 + 16 + 129 = 750` children. Five or six specialists per subject teach four or five sections each.
+The full fixture has 199 single-child households, 203 two-child households in different sections, eight two-child households in the same section and 43 three-child households in different sections. Together they account for `199 + 406 + 16 + 129 = 750` children. The generator assigns five specialists per subject. Each teaches five sections in one grade.
 
 With all teachers present and every phone free, each three-child household needs 12 distinct lessons across ten slots. Those 43 households alone incur at least 86 clashes.
 
@@ -51,9 +51,10 @@ The [key layout](#dynamodb-layout-and-access-patterns) lists all 12 stored recor
 | Service | Responsibility |
 | --- | --- |
 | Amazon Cognito | Sign-in and access tokens; account subject is trusted only after JWT validation. |
-| Amazon API Gateway | HTTPS HTTP API; JWT issuer/client/scope validation before any request reaches Lambda. |
+| Amazon API Gateway | Validates JWT issuer, client and scope on all four school routes. Public web routes use a separate Lambda. |
 | AWS Lambda (Python container) | One image, two handlers. **api**: authorize, check windows, write inputs, start runs, build role views and the 09:00 fallback. **runWorker**: invoked asynchronously per run; builds the solver request, runs the solver and checker, saves results and publishes. |
-| Amazon DynamoDB | One table, five drawers: accounts, fixed dataset, days, daily inputs, and one drawer per run (Run item plus Household Results). No secondary indexes. |
+| Amazon DynamoDB | One table holds accounts, school configuration, dates, inputs and per-run results. No secondary indexes. |
+| Amazon S3 | A private bucket stores the site. The web Lambda serves approved files through API Gateway. |
 | Amazon ECR | Pinned container image: backend code, the `scheduling_engine` solver package with its pinned dependencies (ortools 9.15.6755, pydantic 2.14.4, tzdata), and the checker module. |
 
 ### Contract notation
@@ -151,7 +152,7 @@ Keep one current submission per household or teacher for the date. A PUT replace
 | Parent save | Previous day 18:00 → school day 08:00 | Reject late/early save. |
 | Teacher save | School day 00:00 → 08:00 | Reject late/early save. |
 | Coordinator run start | Any time | Starting a run closes parent and teacher input for that date. The same applies to retries. |
-| Reads | Any time for a known school date | If unpublished, show empty results before 09:00 and FALLBACK from 09:00. |
+| Reads | Any time for a known school date | Before publication, show empty results before 09:00 and the original timetable from 09:00. An active run keeps the GENERATING phase. |
 
 Recheck the window just before the transaction. A save must either commit before run start and become part of the frozen inputs, or fail. After a conflict, read `Day` again and return 409 `WINDOW_CLOSED` if locked. After an uncertain PUT, refresh with GET and repeat only if still editable. Failed runs leave the inputs locked.
 
@@ -178,7 +179,7 @@ Allow one active run per dataset and date. The existing `Day.runId` both locks i
 | --- | --- | --- |
 | POST /runs, coordinator, Day, service time | Run RUNNING and Day.runId | Create the Run and update Day in one transaction. Invoke runWorker asynchronously after commit and return 202 on acceptance. |
 | GET day or POST /runs with RUNNING and now ≥ expiresAt | Run.state = FAILED | Conditionally set failureReason = EXPIRED and finishedAt = now if still RUNNING and expired. Re-read if the condition loses a race. Keep Day.runId set. |
-| Days drawer, newest first, before date; each Day's Run | Run.priorPublishedRuns | Skip days with no run or a non-PUBLISHED run; follow pages until four. Kept on Run for debugging even though closed days always give the same answer. |
+| Days partition, newest first, before date; each Day's Run | Run.priorPublishedRuns | Skip days with no run or a non-PUBLISHED run; follow pages until four. Kept on Run for debugging even though closed days always give the same answer. |
 | startedAt | Run.expiresAt | startedAt + 14 minutes, inside the worker's 15-minute Lambda limit. The worker keeps 60 seconds of it for checking, saving and publishing. |
 | Previous FAILED run on same date | New Run | Retry uses the same frozen inputs and the same prior published days; new unique runId. |
 
@@ -211,75 +212,17 @@ The request and result follow the solver's Pydantic models in `scheduling_engine
 | `teachers` | `{ teacherId, subject, officialMark, scheduled, version }` | Every teacher, sorted by teacherId. Attendance row → officialMark = mark, version 1. No row → "UNCONFIRMED", version 0. scheduled = officialMark ≠ "ABSENT". |
 | `lessons` | `{ lessonId, sectionId, teacherId, subject, originalSlot, cancelled }` | Every lesson, sorted by lessonId; cancelled = the teacher's mark is ABSENT. **No joinUrl.** |
 | `history` | `HistoryDay[] (up to 4, newest first)` | Built from the Household Results of Run.priorPublishedRuns (stage 7). |
-| `policy` | `{ policyId: "specialist", version: 1, accessLossBps, scoringRevision: "squared_v1", seed: 1, maxConsecutive }` | accessLossBps and maxConsecutive from Dataset.policy; the other values are constants the current solver requires. Teachers are available all day: there is no span limit. |
-| `budgetMs` | `min(SOLVER_MAX_BUDGET_MS, expiresAt − now − RESERVE_MS)` | The worker allows 60,000 ms for solving and reserves 60,000 ms for checking, saving and publishing. If ≤ 0, fail the run with SOLVER_TIMEOUT without calling the solver. |
+| `policy` | `{ policyId: "specialist", version: 1, accessLossBps, scoringRevision: "squared_v1", seed: 1, maxConsecutive }` | accessLossBps and maxConsecutive from Dataset.policy; the other values are constants the current solver requires. The compact policy sets a 480-minute maximum teaching span internally. |
+| `budgetMs` | `min(SOLVER_MAX_BUDGET_MS, expiresAt − now − RESERVE_MS)` | The worker reserves 60,000 ms for validation and publication. The solve cap drops from 60,000 to 15,000 ms when there is no history, no blocked slot and no absence. If ≤ 0, fail the run with SOLVER_TIMEOUT without calling the solver. |
 | `inputDigest` | `scheduling_engine.wire.input_digest(request)` | Computed last, over everything except runId, inputDigest and budgetMs. |
 
 Canonical input requires exact fields, sorted lists, integer values and explicit nulls. Compute the digest last. The solver rejects noncanonical input with `NON_CANONICAL_FIELDS`. An unreadable run identity raises `EnvelopeError`. Map it to `INVALID_INPUT` on the accepted run.
 
 ### Reference adapter
 
-**DynamoDB numbers.** Boto3 reads DynamoDB numbers as [`Decimal`](https://docs.aws.amazon.com/boto3/latest/_modules/boto3/dynamodb/types.html#TypeDeserializer). Convert whole values recursively to Python `int` before computing `inputDigest`, validating the request or serializing JSON. Reject fractional and non-finite values as invalid data. Never round or stringify them. The adapter below handles the numeric fields from storage. Use the same helper on role responses before JSON encoding, including published totals.
+[build_request](backend/adapter.py) converts stored records to the compact format. Supply only submitted availability and attendance, the [rebuilt history](#stage-7-derive-fairness-history) and the remaining budget in milliseconds. The [worker](backend/worker.py) shows the complete call.
 
-Use `availability` as a mapping from household ID to blocked slots and `attendance` as a mapping from teacher ID to mark. Include submitted rows only. Supply the [rebuilt history](#stage-7-derive-fairness-history) and the remaining budget in milliseconds.
-
-```python
-from decimal import Decimal
-
-from scheduling_engine.exchange import solve
-from scheduling_engine.wire import input_digest
-
-def normalize_numbers(value):
-    if isinstance(value, Decimal):
-        if not value.is_finite() or value != value.to_integral_value():
-            raise ValueError("Expected a whole DynamoDB number")
-        return int(value)
-    if isinstance(value, float):
-        raise ValueError("Expected an integer, received a float")
-    if isinstance(value, dict):
-        return {k: normalize_numbers(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [normalize_numbers(v) for v in value]
-    return value
-
-def build_request(run, dataset, children, teachers, lessons, availability, attendance, history, budget_ms):
-    dataset = normalize_numbers(dataset)
-    history = normalize_numbers(history)
-    date = run["date"]
-    pupils = sorted(({k: c[k] for k in ("childId", "householdId", "sectionId", "joinedOn")}
-                     for c in children if c["joinedOn"] <= date), key=lambda p: p["childId"])
-    homes = sorted({p["householdId"] for p in pupils})
-    phones = [{"householdId": h, "blockedSlots": sorted(availability[h]), "source": "SUBMITTED", "version": 1}
-              if h in availability else
-              {"householdId": h, "blockedSlots": [], "source": "DEFAULT", "version": 0} for h in homes]
-    duties = [{"teacherId": t["teacherId"], "subject": t["subject"],
-               "officialMark": attendance.get(t["teacherId"], "UNCONFIRMED"),
-               "scheduled": attendance.get(t["teacherId"]) != "ABSENT",
-               "version": 1 if t["teacherId"] in attendance else 0}
-              for t in sorted(teachers, key=lambda t: t["teacherId"])]
-    absent = {t for t, mark in attendance.items() if mark == "ABSENT"}
-    tasks = [{k: l[k] for k in ("lessonId", "sectionId", "teacherId", "subject", "originalSlot")}
-             | {"cancelled": l["teacherId"] in absent}
-             for l in sorted(lessons, key=lambda l: l["lessonId"])]
-    p = dataset["policy"]
-    request = {
-        "schemaVersion": 1, "runId": run["runId"], "date": date, "revision": 1,
-        "scope": {"schoolId": dataset["datasetId"], "copyId": dataset["datasetId"]},
-        "blocks": [{"slotId": b["slotId"], "startMinute": b["startMinute"],
-                    "liveEndMinute": b["startMinute"] + 30, "reservedEndMinute": b["endMinute"]}
-                   for b in dataset["blocks"]],
-        "pupils": pupils, "phones": phones, "teachers": duties, "lessons": tasks, "history": history,
-        "policy": {"policyId": "specialist", "version": 1, "accessLossBps": p["accessLossBps"],
-                   "scoringRevision": "squared_v1", "seed": 1,
-                   "maxConsecutive": p["maxConsecutive"]},
-        "budgetMs": budget_ms}
-    request["inputDigest"] = input_digest(request)
-    return request
-
-output = solve(build_request(...))   # SolveOutput model; output.status, output.outcomes, ...
-```
-
-The final line illustrates the call. Pass the actual arguments listed in `build_request`. The compact v1 policy selects six solver workers internally.
+[normalize_numbers](backend/domain.py) converts whole DynamoDB decimals to integers before hashing or JSON encoding and rejects fractional and non-finite values.
 
 ### SolveOutput v1
 
@@ -309,7 +252,7 @@ Only complete `OPTIMAL` and `FEASIBLE` results proceed. Use the [failure mapping
 
 - Place every active lesson exactly once; never change section or teacher assignment.
 - At most one lesson per teacher and per section in a block.
-- Teacher maximum two consecutive blocks; the count restarts after lunch or a free block. No teacher span limit.
+- Teacher maximum two consecutive blocks; the count restarts after lunch or a free block. The span from the first start to the last reserved end may be at most 480 minutes.
 - For a household with a free phone and at least one live lesson in a block, select exactly one lesson. Same-section siblings attending that lesson all earn access credit; different sections are distinct even for the same subject.
 - Full-day blocked household receives no offers but stays in the required count. Cancelled lessons excluded from required, moves and fairness.
 
@@ -320,7 +263,7 @@ The solver applies these objectives sequentially under `squared_v1`. The checker
 | Stage | Objective | Carried forward |
 | --- | --- | --- |
 | `ACCESS` | Maximize offered child–lesson pairs. | Maximum Amax. |
-| `FAIRNESS` | Minimize fairnessPenalty (below). | Access ≥ floor = max(0, Amax − (required × accessLossBps) // 10000). With accessLossBps 100 and 3,000 required, fairness may give up at most 30 offers. |
+| `FAIRNESS` | Minimize fairnessPenalty (below). | Access ≥ floor = max(0, Amax − (required × accessLossBps) // 10000). With a proven maximum, accessLossBps 100 and 3,000 required, fairness may give up at most 30 offers. With unproven access, keep the full achieved count. |
 | `SUBJECT` | Minimize subjectPenalty. | Fairness optimum and floor locked. |
 | `RECOVER` | Maximize offered pairs again. | Both penalties and the floor locked; wins back offers that fairness did not need. |
 | `MOVES` | Minimize active lessons placed away from originalSlot. | Recovered access and both penalties locked. |
@@ -360,7 +303,7 @@ Pass the same request and result to the independent checker in the same worker i
 | --- | --- |
 | Identity and completeness | All referenced IDs exist; every active lesson placed exactly once; no extra, missing or duplicate placement, allocation or outcome. |
 | Collisions | No teacher or section has two lessons in one block; only S01–S10 exist, so nothing is placed in lunch. |
-| Consecutive blocks | No teacher teaches more than maxConsecutive (2) blocks in a row; the count restarts after lunch or a free block. |
+| Consecutive blocks | No teacher teaches more than maxConsecutive (2) blocks in a row; the count restarts after lunch or a free block. Check the 480-minute span as well. |
 | Phone rules | Each phone serves at most one lesson per slot, never in a blocked slot, and exactly one when free with a live lesson; same-section siblings share credit. |
 | Cancellations | Lessons with cancelled = true are absent from placements and appear as CANCELLED outcomes. |
 | Recount | Rebuild every outcome from raw inputs, placements and allocations; recount all ten totals; required = accessible + blocked + clashLosses. |
@@ -409,7 +352,7 @@ After mapping the solver fields, the stored counts must satisfy `required = offe
 ### Publication sequence and recovery
 
 1. Derive the expected household IDs from `request.pupils`. Build one result for each ID from the checked outcomes, including cancellations. Verify every active child has exactly the assigned lessons. Keep each serialized item below the 350 KiB target.
-2. Write the results under this run ID with `BatchWriteItem`, at most 25 per batch. The full fixture needs 29 initial batches. Retry only unprocessed items with backoff while time remains.
+2. Write the results under this run ID with `BatchWriteItem`, at most 25 per batch. The full fixture needs 19 initial batches for 453 households. Retry only unprocessed items with backoff while time remains.
 3. Read all `HOUSEHOLD#` pages for the run with `ConsistentRead = true`. Match the exact household IDs, run IDs and outcomes against the prepared results. A missing, extra or mismatched result blocks publication.
 4. Check time again and conditionally update the claimed Run as specified above. Write PUBLISHED, placements, totals and finishedAt together. This is the only visibility change.
 5. If the response is uncertain, read the Run consistently. PUBLISHED confirms success with its original finishedAt. If storage is unavailable, return a temporary failure. Failed and expired attempts remain invisible to readers and future history.
@@ -418,7 +361,7 @@ After mapping the solver fields, the stored counts must satisfy `required = offe
 
 | Entity / record | Exact fields (name : type) | Meaning / relationship |
 | --- | --- | --- |
-| `DayResponse` | `date: Date; role: Role; phase: OPEN \| GENERATING \| PUBLISHED \| FALLBACK; runStatus: RunStatus?; data: ParentDay \| TeacherDay \| CoordinatorDay` | One role payload. Blocks and time zone are built into the app. |
+| `DayResponse` | `date: Date; schoolDates: Date[] (optional on calendar requests); role: Role; phase: OPEN \| GENERATING \| PUBLISHED \| FALLBACK; runStatus: RunStatus?; data: ParentDay \| TeacherDay \| CoordinatorDay` | One role payload. Blocks and time zone are built into the app. |
 | `ChildLabel` | `childId: ID; displayName: Text; sectionId: ID` | From roster. |
 | `PhoneResponse` | `blockedSlots: Slot[]; confirmed: Bool; editable: Bool` | Missing record → [], false. Free count derived by the app. |
 | `TeacherMark` | `mark: PRESENT \| ABSENT \| UNCONFIRMED; editable: Bool` | Official mark. |
@@ -426,7 +369,7 @@ After mapping the solver fields, the stored counts must satisfy `required = offe
 | `ChildLesson` | `childId: ID; lessonId: ID; subject: Subject; sectionId: ID; slotId: Slot?; status: SCHEDULED \| CANCELLED; outcome: Outcome?; joinUrl: Text?` | One per child per subject. outcome null in the fallback. Cancelled → no link. |
 | `TeacherDay` | `attendance: TeacherMark; subject: Subject; lessons: TeacherLesson[]` | Own teacher only; no household data. |
 | `TeacherLesson` | `lessonId: ID; sectionId: ID; slotId: Slot?; status: SCHEDULED \| CANCELLED; joinUrl: Text?` | Cancelled → no link. |
-| `CoordinatorDay` | `submittedHouseholds: Int; totalHouseholds: Int; presentTeacherIds: ID[]; absentTeacherIds: ID[]; unconfirmedTeacherIds: ID[]; timetable: SchoolLesson[]; totals: Totals?` | Aggregates and school schedule; no join links or household data. |
+| `CoordinatorDay` | `submittedHouseholds: Int; totalHouseholds: Int; presentTeacherIds: ID[]; absentTeacherIds: ID[]; unconfirmedTeacherIds: ID[]; teacherNames: Map<ID, Text>; timetable: SchoolLesson[]; totals: Totals?` | Aggregates and school schedule; no join links or household data. |
 | `SchoolLesson` | `lessonId: ID; sectionId: ID; subject: Subject; teacherId: ID; slotId: Slot?; status: SCHEDULED \| CANCELLED` | Time ordered, cancellations last. |
 | `RunStatus` | `runId: ID; state: RUNNING \| PUBLISHED \| FAILED; startedAt: Instant; finishedAt: Instant?; failureReason: Text?` | Latest run for the date. FALLBACK is a day phase only. A date with no attempt has runStatus = null. |
 
@@ -437,7 +380,7 @@ After mapping the solver fields, the stored counts must satisfy `required = offe
 | Account.householdId + active Child rows + Availability | ParentDay.children / phone | Own active children only. Availability is editable for an active household within its window while Day.runId is null. |
 | Own HouseholdResult.outcomes + Run.placements + Lesson.joinUrl | ParentDay.lessons | Join childId/lessonId; every active lesson gets its link, even BLOCKED/CLASH. Cancelled → no link. |
 | Account.teacherId + Attendance + own Lessons + Run.placements | TeacherDay | Own mark and lessons only. |
-| Inputs + roster + published Run | CoordinatorDay | Count active households and their submitted rows, including explicit empty lists. Include official teacher marks. Use the original timetable in FALLBACK. Only PUBLISHED supplies totals. |
+| Inputs + roster + published Run | CoordinatorDay | Count active households and their submitted rows, including explicit empty lists. Include official teacher marks. Include teacher names when available and the original timetable during FALLBACK or late generation. Only PUBLISHED supplies totals. |
 | Day.runId + Run.state + service time | DayResponse.phase | Resolve expiry first. Apply the four cases below in order. OPEN never overrides the input lock or a closed window. |
 
 ### GET day phases
@@ -459,7 +402,7 @@ Build the next solver request’s history in memory. Only the references in `Run
 
 | Source fields | Destination fields | Mapping / rule |
 | --- | --- | --- |
-| Days drawer (newest first, before date) + each Day's Run | Run.priorPublishedRuns | Keep a day only if its Run state is PUBLISHED; skip gaps, failed runs and fallback dates; stop at four. |
+| Days partition (newest first, before date) + each Day's Run | Run.priorPublishedRuns | Keep a day only if its Run state is PUBLISHED; skip gaps, failed runs and fallback dates; stop at four. |
 | Each priorPublishedRuns entry | HistoryDay { date, publishedRunId, children } | date and publishedRunId = the entry's date and runId. Newest first, at most four. |
 | That run's HouseholdResult.outcomes + Lesson.subject | children[childId] = { householdId, required, suggested, outcomes } | outcomes maps each of the four subjects to that child's outcome (subject looked up from the lesson). required = number of non-CANCELLED outcomes; suggested = number of OFFERED outcomes. |
 | Child.joinedOn | Children per HistoryDay | The solver requires each HistoryDay to list exactly the children enrolled on that date. A day's Household Results already contain exactly those children, so a late joiner is simply absent from earlier days. A child with no history starts at zero. |
@@ -512,7 +455,7 @@ Worker failure updates require `RUNNING` and the worker’s own `workerId`. Set 
 
 When `now ≥ expiresAt`, conditionally change the current expired `RUNNING` attempt to `FAILED` with `failureReason = EXPIRED` and `finishedAt = now`. This applies whether or not a worker claimed the run. Preserve a publication or recovery that committed first.
 
-Read Day and Run again before continuing. GET refreshes the state and returns the appropriate view. Only POST may start a new attempt within the window. Recovery needs no background timer.
+Read Day and Run again before continuing. GET refreshes the state and returns the appropriate view. Only a coordinator POST can start a new attempt. Recovery needs no background timer.
 
 ### Run failure reasons
 
@@ -530,7 +473,7 @@ Read Day and Run again before continuing. GET refreshes the state and returns th
 
 | Entity / record | Exact fields (name : type) | Meaning / relationship |
 | --- | --- | --- |
-| `Error` | `code: Text; message: Text; runId: ID?` | Safe, actionable code/message; runId only for the coordinator. Optional correlation ID in response/logs. |
+| `Error` | `code: Text; message: Text; runId: ID?` | Safe, actionable code/message; runId only for the coordinator. A calendar request for an unknown day also returns `schoolDates`. |
 
 | HTTP | Example safe codes / handling |
 | --- | --- |
@@ -538,10 +481,10 @@ Read Day and Run again before continuing. GET refreshes the state and returns th
 | `401 / 403` | UNAUTHENTICATED / FORBIDDEN: authenticate or correct role. |
 | `404` | NOT_FOUND: unknown date; no unrelated data disclosed. |
 | `409` | WINDOW_CLOSED / TOO_EARLY / RUN_ACTIVE / ALREADY_PUBLISHED: refresh with GET day. |
-| `429 / 503` | TEMPORARY_FAILURE: retry after refresh. |
+| `503` | TEMPORARY_FAILURE. Refresh before retrying. |
 | `500` | INTEGRITY_ERROR: do not publish; investigate. |
 
-GET day returns a failed attempt as `RunStatus` with state `FAILED` and its failure reason. Only the coordinator may retry while the start window permits it. Use the server-provided phase for every role. Set `Cache-Control: no-store` on private responses.
+GET day returns a failed attempt as `RunStatus` with state `FAILED` and its failure reason. Only the coordinator may retry a failed run. Use the server-provided phase for every role. Set `Cache-Control: no-store` on private responses.
 
 ## DynamoDB layout and access patterns
 
@@ -549,7 +492,7 @@ Use one physical table with string partition and sort keys. Get a single item wi
 
 ### Keys
 
-| Drawer | Record | PK | SK |
+| Partition group | Record | PK | SK |
 | --- | --- | --- | --- |
 | 1 · Account | `Account` | `ACCOUNT#subject` | `ACCESS (fixed label)` |
 | 2 · Config | `Dataset` | `CONFIG#datasetId` | `SETTINGS` |
@@ -576,7 +519,7 @@ In the access patterns below, `D` means `datasetId` and `R` means `runId`. Locat
 | Run start | TransactWriteItems puts the new Run and conditionally updates Day.runId. A retry also checks the previous Run is FAILED. |
 | Worker claim | Conditionally set RUN#D#R / RUN.workerId once while RUNNING and unexpired. Only the winning invocation stages results. |
 | Load inputs | Query CONFIG#D and INPUT#D#date with pagination; strong reads. |
-| Earlier published history | Query DAYS#D descending, SK < date; get each Day's Run until four PUBLISHED; query their RUN#D#R drawers for HOUSEHOLD# items. |
+| Earlier published history | Query DAYS#D descending, SK < date; get each Day's Run until four PUBLISHED; query their RUN#D#R partitions for HOUSEHOLD# items. |
 | Publish | Batch-write up to 25 household results at a time. Read back all pages consistently and verify the exact set. Conditionally publish the claimed Run. |
 | Parent read | Day → Run → own HOUSEHOLD#id for PUBLISHED. Get Availability from Inputs and active children and lessons from Config. |
 | Teacher read | Day → Run (placements); own Attendance and lessons; never household results. |
@@ -588,12 +531,12 @@ Pass `LastEvaluatedKey` back as `ExclusiveStartKey` on each Query until no key r
 
 | Case | What happens |
 | --- | --- |
-| Clean failure | The worker marks its RUNNING attempt FAILED with a short reason. Retry within the start window with a new runId, the same frozen inputs and the same prior publications. |
+| Clean failure | The worker marks its RUNNING attempt FAILED with a short reason. Retry with a new runId, the same frozen inputs and the same prior publications. |
 | Worker crash or Lambda timeout | The next GET or POST at or after expiry conditionally records FAILED with reason EXPIRED. Earlier partial results stay invisible. GET returns OPEN before 09:00 or FALLBACK from 09:00 if still unpublished. |
 | Worker never starts | On definite invocation failure, fail the unclaimed run with STAGING_FAILED. A crash between commit and invocation, or a lost event, is resolved by expiry on GET or POST. |
 | Duplicate worker delivery | Even if two workers read RUNNING at once, only one can set workerId from null. The other exits before solving or staging. |
-| Lost POST reply | Read GET day. Wait if GENERATING. Stop if PUBLISHED or FALLBACK. If OPEN, only start or retry when the server window permits it. |
-| Unpublished at 09:00 | Every role gets FALLBACK with the original timetable, absent teachers’ lessons cancelled and no phone plan. |
+| Lost POST reply | Refresh the day. Poll while GENERATING and stop on PUBLISHED. In OPEN or FALLBACK, check runStatus before starting or retrying. |
+| Unpublished at 09:00 | Serve the original timetable with absent teachers’ lessons cancelled and no phone plan. The phase is GENERATING during a live attempt and FALLBACK otherwise. |
 
 ## Household example
 
@@ -609,7 +552,7 @@ The example uses short labels for readability. The actual run ID is a UUID. Thes
 | 6 Publish & read | Store all eight outcomes for H1, including the two shown, under RUN#D1#R1 / HOUSEHOLD#H1. Once every active household result is verified, the owner publishes R1 with placements and totals. The parent sees both links. Teachers see only their lessons. The coordinator sees the timetable and totals. |
 | 7 History | On a later date, R1 is among the latest published runs. Its HistoryDay lists C1 with ENGLISH OFFERED and C2 with MATHS CLASH (plus their other subjects). Nothing extra is stored for history. |
 
-If siblings share the selected section lesson, credit both children. If S01 is blocked, both outcomes are `BLOCKED` with no allocation or clash. If a teacher is absent, that lesson is `CANCELLED` and excluded from required opportunities. At 09:00 without publication, H1 receives `FALLBACK` with the original slots and authorized links for active lessons, and null outcomes.
+If siblings share the selected section lesson, credit both children. If S01 is blocked, both outcomes are `BLOCKED` with no allocation or clash. If a teacher is absent, that lesson is `CANCELLED` and excluded from required opportunities. At 09:00 without publication or an active run, H1 receives `FALLBACK` with the original slots and authorized links for active lessons, and null outcomes.
 
 ## Acceptance tests, runtime and dependencies
 
@@ -628,7 +571,7 @@ If siblings share the selected section lesson, credit both children. If S01 is b
 | Calendar and demo clock | Unknown school dates return 404 on all routes. Test a configured time offset across midnight, 08:00 and 09:00. Both handlers must agree. Zero offset restores real time. |
 | Save vs start race | Compete a save against run creation. Either the save commits before the lock and enters the frozen inputs, or it fails. No orphan Run or pointer is possible. |
 | Missing/explicit values | Missing and explicit [] both free, confirmed differs. Missing teacher UNCONFIRMED, scheduled as present. |
-| Absent specialist | Full fixture removes 160 or 200 child opportunities. Cancelled lessons appear in Run.placements with null slot. |
+| Absent specialist | One absence in the fully enrolled fixture cancels five lessons and removes 150 child opportunities. Cancelled lessons appear in Run.placements with null slot. |
 | Phone and same-section siblings | Two credits for one shared selected lesson; full-day blocked gets no access or clashes. |
 | Teacher constraints and lunch | S04, S05, S06, S07 allowed (lunch breaks the run); reject S03–S05 or S06–S08. No lunch slot. |
 | Async run | POST returns 202 RUNNING. Race two invocations before either has claimed the run. Exactly one obtains workerId and solves. The other writes nothing. |
@@ -638,8 +581,8 @@ If siblings share the selected section lesson, credit both children. If S01 is b
 | Timeout / crash / partial save | Exercise GET and POST independently at expiry, including an unclaimed attempt and a crash after partial saves. Expect FAILED with EXPIRED once recovered. No partial results enter views or history. |
 | Publication | Require the exact active household set and matching outcomes. Commit placements, totals and finishedAt in the same conditional update. Resolve an uncertain reply by reading the Run. |
 | Batch and page boundaries | For 453 households, expect 19 initial batches. Force pagination and unprocessed items. A missing household blocks publication even if another ID keeps the count at 453. |
-| Active enrollment | The small fixture needs three results. If the only child of one full-fixture household has yet to join, expect 702. Include households with zero offers. |
-| 09:00 fallback | At 09:00 without a publication or an unexpired RUNNING attempt, return FALLBACK and the original timetable. Cancel absent teachers’ lessons and omit their links. Keep normal role restrictions. No allocations, outcomes, totals or history entry. |
+| Active enrollment | The small fixture needs three results. If the only child of one full-fixture household has yet to join, expect 452 household results. Include households with zero offers. |
+| 09:00 fallback | At 09:00 without publication, show the original timetable. Keep GENERATING during an active run and use FALLBACK otherwise. Cancel absent teachers’ lessons and omit their links. Keep normal role restrictions. No allocations, outcomes, totals or history entry. |
 | Phase | Return OPEN, GENERATING, PUBLISHED or FALLBACK. A published schedule remains authoritative after 09:00. OPEN after failure never reopens submissions. |
 | Privacy | Parent cannot read another household; teacher only own lessons; coordinator no links or household data; joinUrl and names never in solver input or logs. |
 | Full-scale sizing and performance | Measure largest item, Household Result writes, history reads, solver time per stage, checker and publish against expiresAt; document actual results. |
@@ -648,8 +591,8 @@ If siblings share the selected section lesson, credit both children. If S01 is b
 
 | Setting | Value |
 | --- | --- |
-| `api handler` | Timeout 29 seconds (under API Gateway's 30-second limit); default memory. |
-| `runWorker handler` | Timeout 900 seconds; memory 10,240 MB (6 vCPUs) by design, 3,008 MB while the Mumbai account limit applies (the deploy default); asynchronous retries 0. |
+| `api handler` | Timeout 29 seconds (under API Gateway's 30-second limit); 1,024 MB of memory. |
+| `runWorker handler` | Timeout 900 seconds; 3,008 MB by default, configurable via `WORKER_MEMORY_MB`; asynchronous retries 0. |
 | `DEMO_OFFSET_SECONDS` | Signed integer, default 0. Configure the same value on api and runWorker in the demo environment only. |
 | `expiresAt` | startedAt + 14 minutes. |
 | `RESERVE_MS` | 60,000: time kept after solving for checking, saving and publishing. |
@@ -658,7 +601,7 @@ If siblings share the selected section lesson, credit both children. If S01 is b
 
 ### Solver and checker status
 
-- **Scale.** The solver accepts one or more specialists per subject (the full fixture has 20) and enforces only the two-consecutive-blocks rule.
+- **Scale.** The solver accepts one or more specialists per subject (the full fixture has 20) and checks teacher overlaps, consecutive blocks and the 480-minute span.
 - **Time.** All five stages share the request budget. The compact backend policy chooses six workers. A complete timetable is `OPTIMAL` when every stage proved optimality and `FEASIBLE` otherwise, in both backend and extended v1. The worker accepts both.
 - **Checker.** `scheduling_engine.checker.check` recomputes every constraint, outcome, total and score independently and accepts stages that are `OPTIMAL` or `FEASIBLE`.
 

@@ -36,8 +36,7 @@ def run_pk(dataset, run_id):
     return f"RUN#{dataset}#{run_id}"
 
 
-# ponytail: never invalidated; fine while a dataset's roster is immutable (changes use a new
-# datasetId). Clear or key by version once school data can be edited in place.
+# School configuration is immutable per dataset ID across warm invocations.
 _CONFIG = {}
 
 

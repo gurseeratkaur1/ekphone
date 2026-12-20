@@ -1,4 +1,4 @@
-"""In-process and JSON entry points for the December 18 T2 contract."""
+"""In-process and JSON entry points for the v1 solver contract."""
 
 import argparse
 import json
@@ -155,7 +155,7 @@ def checked_history(request: SolveInput, output: SolveOutput, report: CheckRepor
 
 def check_and_prepare(request: SolveInput, output: SolveOutput,
                       checker: Callable[[dict, dict], dict]) -> tuple[CheckReport, HistoryDay]:
-    """T1 calls its trusted T4 implementation with copies of the exact JSON records."""
+    """Pass copies of the exact JSON records to the independent checker."""
     if output.status not in ("OPTIMAL", "FEASIBLE"):
         raise ValueError("cannot check a failed schedule for publication")
     report = CheckReport.model_validate(checker(wire_dict(request), wire_dict(output)))

@@ -2,7 +2,7 @@
   "$defs": {
     "BackendPolicy": {
       "additionalProperties": false,
-      "description": "The six fields serialized by backend/adapter.py at b87bc266.",
+      "description": "Compact policy sent by the backend worker.",
       "properties": {
         "policyId": {
           "const": "specialist",

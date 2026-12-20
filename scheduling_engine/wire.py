@@ -50,7 +50,7 @@ def input_digest(data: dict) -> str:
 
 
 class BackendPolicy(Record):
-    """The six fields serialized by backend/adapter.py at b87bc266."""
+    """Compact policy sent by the backend worker."""
     policy_id: Literal["specialist"]
     version: Literal[1]
     access_loss_bps: Annotated[StrictInt, Field(ge=0, le=10_000)]

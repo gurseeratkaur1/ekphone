@@ -11,7 +11,7 @@ This folder defines the JSON records exchanged between the backend, the solver a
 ## Two request formats
 
 - **Backend format** (what the worker sends, see [backend/adapter.py](../../backend/adapter.py)): six policy fields used together, `policyId`, `version`, `accessLossBps`, `scoringRevision`, `seed` and `maxConsecutive`. Keep `budgetMs` between 0 and 120000. The exchange layer supplies six workers and the 480-minute teacher span internally. Each outcome has only `childId`, `lessonId` and `outcome`.
-- **Extended format** (the saved examples): adds both `workers` and `maxSpanMinutes`, and returns `reasonCode` on each outcome. Providing only one of the two extra fields is invalid.
+- **Extended format** (all-present, absence and timeout examples): adds both `workers` and `maxSpanMinutes`, and returns `reasonCode` on each outcome. Providing only one extra field is invalid. Extended requests may specify a larger budget, but the solver caps it at 120,000 ms.
 
 Select the format before computing the input digest; it covers the policy as sent. The checker and history preparation use the digest of the exact response. Both formats can return a timetable whose stages are not all proven best; read each stage's `solverStatus`.
 
@@ -35,7 +35,9 @@ The command reads a file or standard input. It prints a single JSON object on su
 
 ## Backend · Freeze a request and solve
 
-The following local example uses synthetic data. Replace those inputs with the authorized records for one school, copy, date and revision. Use the accepted run's UUID and remaining time, allowing for checking and publication. The backend passes the remaining optimization budget in milliseconds after reserving its 60 seconds for checking and publication. Send up to 120000 ms. The backend format rejects anything larger, and the solver never runs longer than 120 seconds. Smaller budgets are honored: a 15000 ms request finishes within 15 seconds. We recommend 60000 ms with six workers. In our tests that is enough for a 750-pupil school to return a checked timetable. The [synthetic backend example](backend_sample.input.json) shows the school policy with six workers and a 180,000 ms test budget; the solver still stops at 120 seconds. Recompute the input digest when changing workers or policy fields. Only the budget, run ID and digest itself are excluded.
+The [compact example](backend_sample.input.json) uses the backend’s 60,000 ms budget. The worker reserves another 60 seconds of the run lifetime for checking and publication. See [solver timing](../README.md#what-the-result-means) for the shorter first-day case. Budget limits apply to optimization. Allow extra time for request processing and validation.
+
+The following example builds an extended request from synthetic records. The backend uses the accepted run UUID and the frozen school data. Recompute the input digest after changing policy or data fields.
 
 ```python
 from uuid import uuid4
@@ -79,7 +81,7 @@ if output.status in ("OPTIMAL", "FEASIBLE"):
     report, history_row = check_and_prepare(request, output, check)
 ```
 
-The checker verifies the claimed ACCESS optimum against the best allocation on the given placements and the phone capacity ceiling. It does not optimize the timetable. A trusted checker must return a passing report, matching complete output digest, matching recounted totals, no violations and a timestamp in UTC with milliseconds. A missing, mismatched or failing report blocks the history row. A checker exception must also stop publication. The returned row contains today's counts only. The backend owns the final time, scope, revision and run checks and the atomic publication with that row. This adapter performs no writes.
+The checker enforces the phone capacity ceiling. For proven ACCESS it also checks the lower bound from the supplied placements. For unproven ACCESS it requires the final offer count to equal the achieved ACCESS value. It does not optimize the timetable. A trusted checker must return a passing report, matching complete output digest, matching recounted totals, no violations and a timestamp in UTC with milliseconds. A missing, mismatched or failing report blocks the history row. A checker exception must also stop publication. The returned row contains today's counts only. The worker stages and verifies household results before conditionally publishing the run. It rebuilds future history from those results. The returned history row is useful for local simulations and is not stored separately.
 
 **What the statuses mean.** Each of the five stages is OPTIMAL (proven best) or FEASIBLE (valid, but not proven best). The `optimum` field always holds the value the timetable actually reaches. After the first FEASIBLE stage, all later stages are FEASIBLE too. In both formats the whole response is OPTIMAL only when all five stages are proven, and FEASIBLE otherwise. The backend worker accepts both. The checker accepts OPTIMAL and FEASIBLE stages and recounts every value. It rejects any other stage status.
 

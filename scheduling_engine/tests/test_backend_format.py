@@ -1,4 +1,4 @@
-"""Backend b87bc266 and extended v1 records must each round-trip exactly."""
+"""Compact and extended v1 records must each round-trip exactly."""
 from copy import deepcopy
 
 import pytest

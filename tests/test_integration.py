@@ -98,7 +98,19 @@ def test_checker_blocks_corruption_before_staging(monkeypatch):
     assert not db.rows and not db.previous
 
 
-def test_legacy_large_school():
+def test_full_benchmark_inputs():
+    from scheduling_engine.school_benchmark import full_request
+    from scheduling_engine.wire import BackendPolicy, SolveInput
+
+    request = SolveInput.model_validate(full_request())
+    assert isinstance(request.policy, BackendPolicy)
+    assert len(request.pupils) == 750 and len(request.phones) == 453
+    assert len(request.required_pairs) == 3000
+    assert any(p.blocked_slots for p in request.phones)
+    assert request.input_digest == full_request()["inputDigest"]
+
+
+def test_full_school_publication():
     db = MemorySchool(build(dict(fixture="full", joinedOn="2026-12-01", datasetId="full",
                                  joinHost="meet.example.com")))
     run = db.execute("2026-12-20")

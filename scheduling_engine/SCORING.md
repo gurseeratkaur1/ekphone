@@ -1,6 +1,6 @@
 # Specialist school scoring · squared_v1
 
-This is T2's proposed scoring revision for the December 18 design. The local [policy](fixtures/specialist_policy.json) uses one worker, seed 1, two consecutive lessons maximum, an inclusive 480-minute teacher span and zero allowed access loss. There is no fixed access target. All five stages share one nonnegative budget in milliseconds. Choose 1 to 6 CP-SAT workers. The large school uses 100 basis points of access tolerance.
+The worker uses the `squared_v1` scoring rules. The local [policy](fixtures/specialist_policy.json) uses one worker, seed 1, two consecutive lessons maximum, an inclusive 480-minute teacher span and zero allowed access loss. There is no fixed access target. All five stages share one nonnegative budget in milliseconds. Choose 1 to 6 CP-SAT workers. The large school uses 100 basis points of access tolerance.
 
 ## What to count
 

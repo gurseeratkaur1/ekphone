@@ -8,12 +8,30 @@ import json
 import logging
 from pathlib import Path
 import platform
+from random import Random
 from time import perf_counter
+from uuid import UUID
 
 from .checker import check
 from .common import SLOT_IDS
 from .exchange import check_and_prepare, solve
 from .wire import SolveInput, input_digest, read_json, wire_dict
+
+
+def full_request():
+    """Reproduce the full synthetic school with a fixed set of busy times."""
+    from backend.adapter import build_request
+    from backend.domain import SOLVER_MAX_BUDGET_MS
+    from fixtures import build
+
+    school = build(dict(datasetId="benchmark", fixture="full", joinedOn="2026-12-01",
+                        joinHost="meet.example.org"))
+    rng = Random(11)
+    phones = {h["householdId"]: rng.sample(SLOT_IDS, rng.randint(0, 4))
+              for h in school["HOUSEHOLD"]}
+    run = dict(runId=str(UUID(int=750)), date="2026-12-21")
+    return build_request(run, school["SETTINGS"], school["CHILD"], school["TEACHER"],
+                         school["LESSON"], phones, {}, [], SOLVER_MAX_BUDGET_MS)
 
 
 def configure(source, workers, budget, control=False):
@@ -25,8 +43,7 @@ def configure(source, workers, budget, control=False):
         request["policy"].update(workers=workers, maxSpanMinutes=480)
     request["budgetMs"] = budget
     if control:
-        # Keep the school and all 4,000 demands. Remove contention for the
-        # control only, so all five stages and the checker can be exercised.
+        # Block multi-section phones while keeping the same lesson demand.
         groups = defaultdict(set)
         for pupil in request["pupils"]:
             groups[pupil["householdId"]].add(pupil["sectionId"])
@@ -109,7 +126,9 @@ def measure(request, control=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("request", type=Path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("request", type=Path, nargs="?")
+    source.add_argument("--full", action="store_true", help="benchmark the synthetic 750-pupil school")
     parser.add_argument("--run", type=int, nargs=2, metavar=("WORKERS", "MS"), action="append")
     parser.add_argument("--control", action="store_true")
     parser.add_argument("--prepare", action="store_true",
@@ -117,7 +136,7 @@ def main():
     parser.add_argument("--save", type=Path)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
-    data = read_json(args.request.read_bytes())
+    data = full_request() if args.full else read_json(args.request.read_bytes())
     frozen = SolveInput.model_validate(data)
     cases = args.run or [(frozen.policy.workers, frozen.budget_ms)]
     report = dict(python=platform.python_version(), platform=platform.system(),

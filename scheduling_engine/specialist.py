@@ -1,4 +1,4 @@
-"""Step 3 of the specialist model: place lessons and prove maximum access."""
+"""Place lessons and prove maximum access."""
 
 from collections import Counter, defaultdict
 from itertools import combinations

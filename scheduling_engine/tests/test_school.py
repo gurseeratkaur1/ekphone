@@ -1,4 +1,4 @@
-"""Specialist school setup tests for the December 18 design."""
+"""Validate the specialist school roster and timetable."""
 
 import json
 from collections import Counter

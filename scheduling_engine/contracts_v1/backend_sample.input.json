@@ -255,7 +255,7 @@
   ],
   "schemaVersion": 1,
   "runId": "ab46fa17-d3cc-4ffa-9602-a00000000004",
-  "inputDigest": "3fe910d297cdf2f7ba73c4901484bce6beda51f39cd1561254fc87b23b2e1034",
+  "inputDigest": "a6031a24a2dce735e6ff53f5e723f2c4fe0c2012a50af0291968afdfefe7ac3b",
   "history": [],
   "policy": {
     "policyId": "specialist",
@@ -263,9 +263,7 @@
     "accessLossBps": 100,
     "scoringRevision": "squared_v1",
     "seed": 1,
-    "workers": 6,
-    "maxConsecutive": 2,
-    "maxSpanMinutes": 480
+    "maxConsecutive": 2
   },
-  "budgetMs": 180000
+  "budgetMs": 60000
 }
