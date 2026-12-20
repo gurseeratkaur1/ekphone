@@ -173,9 +173,9 @@ async function startApp() {
   const params = new URLSearchParams(location.search);
   if (location.pathname === "/" && params.has("example")) {
     try {
-      setLang("en", false); // The three-family example is written in English only.
-      const { default: Showcase } = await import("./showcase");
-      return root.render(<Showcase />);
+      setLang("en", false); // The example is written in English only.
+      const { default: Demo } = await import("./demo");
+      return root.render(<Demo />);
     } catch {
       return root.render(<Welcome error="exampleFailed" />);
     }

@@ -47,7 +47,7 @@ Run the six-pupil example first. The second command generates the full school in
 
 The full benchmark uses seed 11 to assign zero to four busy slots per phone, no teacher absences and no history. The inputs repeat, but solver timing and tied assignments can vary. Look for `passed: true`, `childrenChecked: 750` and `alteredScoreRejected: true` in the JSON. `elapsedMs` measures solving. `checkAndPrepareMs` measures validation. Neither includes DynamoDB or Lambda startup.
 
-Repeat `--run WORKERS MS` to compare budgets in one process. Add `--save FILE` to write the aggregate report. The local submission rehearsal in `daily_demo.py` has its own 08:00–09:00 freeze window. The deployed coordinator can start at any time.
+Repeat `--run WORKERS MS` to compare budgets in one process. Add `--save FILE` to write the aggregate report. Neither the local submission rehearsal in `daily_demo.py` nor the deployed app has a time window: inputs stay open until generation starts.
 
 ## Using the engine from the backend
 

@@ -1,6 +1,6 @@
 """Specialist school daily input acceptance tests."""
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date
 from pathlib import Path
 from uuid import uuid4
 
@@ -8,15 +8,11 @@ import pytest
 from pydantic import ValidationError
 
 from scheduling_engine.daily import Duty, Phone, prepare_day
-from scheduling_engine.daily_demo import IST, InputError, LocalDay, example
+from scheduling_engine.daily_demo import InputError, LocalDay, example
 from scheduling_engine.common import SLOT_IDS
 from scheduling_engine.school import School, load_school
 
 DAY = date(2026, 12, 18)
-MIDNIGHT = datetime(2026, 12, 18, tzinfo=IST)
-CUTOFF = MIDNIGHT + timedelta(hours=8)
-PARENT_OPEN = MIDNIGHT - timedelta(hours=6)
-TICK = timedelta(microseconds=1)
 H1 = ["meera", "kabir", "ananya"]
 
 
@@ -30,10 +26,9 @@ def test_saved_daily_example_matches_fresh_run():
 
 
 def test_explicit_all_present_day(local):
-    day, clock = local
+    day = local
     for t in day.school.teachers:
         mark(day, teacher=t.teacher_id)
-    clock[0] = CUTOFF
     inputs = day.freeze()
     assert all(t.official_mark == "PRESENT" and t.version == 1 for t in inputs.teachers)
     assert len(inputs.required_pairs) == 24 and len(inputs.active_lessons) == 12
@@ -46,8 +41,7 @@ def school():
 
 @pytest.fixture
 def local(school):
-    clock = [MIDNIGHT]
-    return LocalDay(school, DAY, clock=lambda: clock[0]), clock
+    return LocalDay(school, DAY)
 
 
 def phone(day, blocked=(), children=H1, version=0, key=None):
@@ -60,8 +54,7 @@ def mark(day, value="PRESENT", teacher="T3", version=0, key=None):
 
 
 def test_defaults_preserve_unknown_attendance_and_all_ten_free_slots(local):
-    day, clock = local
-    clock[0] = CUTOFF
+    day = local
     inputs = day.freeze()
     assert len(inputs.teachers) == 4 and len(inputs.phones) == 3
     assert all(t.official_mark == "UNCONFIRMED" and t.scheduled and t.version == 0
@@ -76,10 +69,9 @@ def test_defaults_preserve_unknown_attendance_and_all_ten_free_slots(local):
     ("T1", "ENGLISH"), ("T2", "HINDI"), ("T3", "MATHS"), ("T4", "ENVIRONMENTAL_STUDIES"),
 ])
 def test_absence_cancels_only_the_specialists_lessons(local, teacher, subject):
-    day, clock = local
+    day = local
     for t in day.school.teachers:
         mark(day, "ABSENT" if t.teacher_id == teacher else "PRESENT", t.teacher_id)
-    clock[0] = CUTOFF
     inputs = day.freeze()
     cancelled = [t for t in inputs.lessons if t.cancelled]
     assert len(inputs.lessons) == 12 and len(inputs.active_lessons) == 9
@@ -95,24 +87,21 @@ def test_absence_cancels_only_the_specialists_lessons(local, teacher, subject):
 
 
 def test_all_absent_retains_cancelled_ids(local):
-    day, clock = local
+    day = local
     for t in day.school.teachers:
         mark(day, "ABSENT", t.teacher_id)
-    clock[0] = CUTOFF
     inputs = day.freeze()
     assert len(inputs.lessons) == 12
     assert inputs.required_pairs == inputs.active_lessons == ()
 
 
-def test_correction_before_cutoff_and_independent_versions(local):
-    day, clock = local
+def test_corrections_and_independent_versions(local):
+    day = local
     assert mark(day, "ABSENT").version == 1
     assert phone(day, ["S01"]).version == 1
-    clock[0] = CUTOFF - TICK
     assert mark(day, version=1).version == 2
     assert mark(day, teacher="T1").version == 1
     assert phone(day, ["S07", "S02"], version=1).blocked_slots == ("S02", "S07")
-    clock[0] = CUTOFF
     inputs = day.freeze()
     assert len(inputs.required_pairs) == 24
     assert inputs.phones[0].version == 2 and "S01" in inputs.phones[0].free_slots
@@ -120,11 +109,10 @@ def test_correction_before_cutoff_and_independent_versions(local):
 
 
 def test_full_day_block_explicit_free_and_no_reply_have_distinct_meanings(local):
-    day, clock = local
+    day = local
     phone(day, SLOT_IDS)
     day.save_availability("H2", confirmed_child_ids=["isha", "arjun"], blocked_slots=[],
                           expected_version=0, request_id=uuid4())
-    clock[0] = CUTOFF
     inputs = day.freeze()
     h1, h2, h3 = inputs.phones
     assert h1.free_slots == () and h1.source == "SUBMITTED"
@@ -134,44 +122,24 @@ def test_full_day_block_explicit_free_and_no_reply_have_distinct_meanings(local)
     assert sum(cid in H1 for cid, _ in inputs.required_pairs) == 12
 
 
-@pytest.mark.parametrize("save,opens", [(phone, PARENT_OPEN), (mark, MIDNIGHT)])
-def test_input_boundaries_use_ist_even_for_utc_service_clock(local, save, opens):
-    day, clock = local
-    clock[0] = (opens - TICK).astimezone(timezone.utc)
-    with pytest.raises(InputError, match="TOO_EARLY"):
-        save(day)
-    clock[0] = opens.astimezone(timezone.utc)
-    assert save(day).version == 1
-    clock[0] = CUTOFF.astimezone(timezone.utc)
-    with pytest.raises(InputError, match="WINDOW_CLOSED"):
-        save(day, version=1)
-
-
-def test_start_at_eight_until_before_nine_and_no_writes_after_freeze(local):
-    day, clock = local
-    clock[0] = CUTOFF - TICK
-    with pytest.raises(InputError, match="TOO_EARLY"):
-        day.freeze()
-    clock[0] = CUTOFF
+def test_saves_open_at_any_time_until_the_plan_starts(local):
+    day = local
+    assert phone(day).version == 1 and mark(day).version == 1
     first = day.freeze()
-    clock[0] = CUTOFF - TICK
     with pytest.raises(InputError, match="WINDOW_CLOSED"):
-        phone(day)
-    clock[0] = CUTOFF + timedelta(hours=1) - TICK
+        phone(day, version=1)
+    with pytest.raises(InputError, match="WINDOW_CLOSED"):
+        mark(day, version=1)
     assert first is day.freeze()
-    clock[0] += TICK
-    with pytest.raises(InputError, match="WINDOW_CLOSED"):
-        day.freeze()
 
 
-def test_retry_after_deadline_returns_original_without_undoing_correction(local):
-    day, clock = local
+def test_retry_returns_original_without_undoing_correction(local):
+    day = local
     key = uuid4()
     first = phone(day, ["S05", "S06"], key=key)
     corrected = phone(day, [], version=1)
     absent = mark(day, "ABSENT", key=key)
     present = mark(day, "PRESENT", version=1)
-    clock[0] = CUTOFF
     assert phone(day, ["S06", "S05"], H1[::-1], key=key) == first
     assert mark(day, "ABSENT", key=key) == absent
     with pytest.raises(InputError, match="KEY_REUSED"):
@@ -184,7 +152,7 @@ def test_retry_after_deadline_returns_original_without_undoing_correction(local)
 
 @pytest.mark.parametrize("save", [phone, mark])
 def test_stale_and_invalid_versions_rejected(local, save):
-    day, _ = local
+    day = local
     save(day)
     with pytest.raises(InputError, match="STALE_VERSION"):
         save(day)
@@ -195,14 +163,14 @@ def test_stale_and_invalid_versions_rejected(local, save):
 @pytest.mark.parametrize("blocks", [["LUNCH"], ["S11"], ["S05", "S05"], [1], "S01"])
 def test_invalid_phone_blocks(local, blocks):
     with pytest.raises(InputError, match="INVALID_BLOCKS") as error:
-        phone(local[0], blocks)
+        phone(local, blocks)
     assert error.value.status == 422
 
 
 @pytest.mark.parametrize("children", [[], ["meera"], H1 + ["riya"], H1 + ["meera"]])
 def test_confirm_exactly_the_active_household(local, children):
     with pytest.raises(InputError, match="INVALID_CHILD_SET"):
-        phone(local[0], children=children)
+        phone(local, children=children)
 
 
 def test_future_enrollment_does_not_create_phone(school):
@@ -210,25 +178,22 @@ def test_future_enrollment_does_not_create_phone(school):
     for child in data["children"]:
         if child["childId"] in ("riya", "ananya"):
             child["joinedOn"] = "2026-12-19"
-    now = [MIDNIGHT]
-    day = LocalDay(School.model_validate(data), DAY, clock=lambda: now[0])
+    day = LocalDay(School.model_validate(data), DAY)
     phone(day, children=["meera", "kabir"])
-    now[0] = CUTOFF
     assert [p.household_id for p in day.freeze().phones] == ["H1", "H2"]
     assert len(day.freeze().required_pairs) == 16
 
 
 def test_invalid_or_invented_teacher_mark(local):
     with pytest.raises(InputError, match="INVALID_MARK"):
-        mark(local[0], "UNCONFIRMED")
+        mark(local, "UNCONFIRMED")
     with pytest.raises(InputError, match="NOT_FOUND"):
-        mark(local[0], "ABSENT", "T9")
+        mark(local, "ABSENT", "T9")
 
 
 def test_daily_projection_excludes_sensitive_fields_and_keeps_tasks_immutable(local):
-    day, clock = local
+    day = local
     mark(day, "ABSENT")
-    clock[0] = CUTOFF
     result = day.freeze()
     wire = result.model_dump_json(by_alias=True)
     for field in ("displayName", "joinRef", "joinUrl", "requestId", "actorId"):

@@ -17,7 +17,7 @@ A daily timetable that helps siblings share one phone when winter smog moves sch
 
 ## Three-family walkthrough
 
-Open [the example](https://xsc8nzsp70.execute-api.ap-south-1.amazonaws.com/?example) or use **See an example family** on the homepage. Every calendar day is selectable. This isolated replay uses synthetic data and requires no sign-in. Dates label the selected day and the two preceding school days. No change writes to DynamoDB or locks a real schedule.
+Open [the example](https://xsc8nzsp70.execute-api.ap-south-1.amazonaws.com/?example) or use **See an example family** on the homepage. It is a five-scene walkthrough of one synthetic family: three siblings sharing one phone, moved lessons, earlier missed turns, work calls and an absent teacher. Every plan it shows was solved and checked in advance. It requires no sign-in and writes nothing to DynamoDB. Use the arrow keys to change scenes, H to hide the controls for recording and R to reset. Add `&intro` to the URL to play the logo opening.
 
 1. Start with all phones free. Three siblings have 12 different classes concentrated in four slots. They can join four. The twins share four streams in 3B for eight offers, and Riya has four. That makes 16 of 24. Moving six classes gives the siblings ten slots, raising the total to 22. The two remaining misses are unavoidable.
 2. Switch off history, then restore it. The same 22 lessons are possible either way. Compare the three-day missed subjects table. With history, each sibling misses two lessons over three days.
