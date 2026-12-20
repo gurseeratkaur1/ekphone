@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Check, Maximize2, RotateCcw, Smartphone } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, RotateCcw, Smartphone } from "lucide-react";
 import { SLOTS, SUBJECT, type Subject } from "./api";
 import { Kid, Logo } from "./components/ui";
 import examples from "./showcase.json";
@@ -126,35 +126,33 @@ export default function Demo() {
     </div>}
     <header className="vd-header">
       <a href="/" className="vd-brand"><Logo /></a>
-      <span className="vd-replay"><i />Synthetic family · replay of solved and checked plans</span>
-      <button className="icon" aria-label="Enter recording view"
-        onClick={() => { document.documentElement.requestFullscreen?.(); setClean(true); }}><Maximize2 /></button>
-    </header>
-    {!clean && <nav className="vd-scenes-wrap" aria-label="Story scenes">
+      <span className="vd-label">Sample Family</span>
+      {!clean && <nav className="vd-scenes-wrap" aria-label="Story scenes">
       <div className="tabs vd-scenes">{tabs.map((name, i) =>
         <button key={name} onClick={() => go(i)} aria-current={scene === i ? "step" : undefined}
           ref={el => { if (el && scene === i) el.scrollIntoView({ block: "nearest", inline: "nearest" }); }}>{name}</button>)}</div>
-    </nav>}
+      </nav>}
+    </header>
     <main className="vd-main">
       <div className="vd-title">
-        <div><h1>{titles[scene]}</h1><p>{intros[scene]}</p></div>
+        <div><p className="vd-eyebrow">{scene + 1} / 5 · {tabs[scene]}</p><h1>{titles[scene]}</h1><p>{intros[scene]}</p></div>
+        <div className="vd-side">
         <div className="vd-score" aria-live="polite">
-          <span className="vd-when"><i />Lessons the siblings can join</span>
-          <div>
+          <div className="vd-score-num">
             {!original && <><s>{usualCount}</s><ArrowRight /></>}
-            <strong>{joined.length}</strong><small>/ {active.length}</small>
+            <strong>{joined.length}</strong><small>/{"\u00a0"}{active.length}</small>
           </div>
-          <p>{original ? "Original timetable" : joined.length === active.length ? "Every remaining lesson fits" : `${active.length - joined.length} lessons still missed`}</p>
-          <p className="vd-rule"><Smartphone />One phone · one class at a time</p>
+          <div>
+            <span className="vd-when"><i />Lessons the siblings can join</span>
+            <p>{original ? "Original timetable" : joined.length === active.length ? "Every remaining lesson fits" : `${active.length - joined.length} lessons still missed`}</p>
+            <p className="vd-rule"><Smartphone />One phone · one class at a time</p>
+          </div>
         </div>
-      </div>
-      <div className="vd-tools">
-        <div className="vd-legend">{kids.map((c, i) => <span key={c.childId}>
-          <Kid name={c.displayName} color={i} />{c.displayName}<small>Class {c.sectionId}</small>
-        </span>)}</div>
         {toggle && <button className="secondary vd-toggle" aria-pressed={toggle[0]} onClick={toggle[1]}>
           {toggle[2]}<span className="vd-switch" />
         </button>}
+        {scene === 2 && <button className="secondary vd-compare" onClick={() => setCompare(v => !v)}>{compare ? "Show selected plan" : "Compare both results"}</button>}
+        </div>
       </div>
       <div className="vd-board">
         <div className="vd-grid">
@@ -178,14 +176,14 @@ export default function Demo() {
             const turn = scene === 2 && meeraTurns.includes(l.lessonId);
             const tag = moved ? `From ${clockOf(l.originalSlot)}`
               : turn && useHistory ? (l.subject === "HINDI" ? "Her turn" : `Now ${clockOf(plan.slots[l.lessonId])}`) : null;
-            const classes = ["vd-lesson", !original && missed && "vd-missed", (moved || turn) && "vd-marked",
+            const classes = ["vd-lesson", !original && missed && "vd-missed", (moved || turn) && "vd-marked", tag && "vd-tagged",
               scene === 2 && !turn && "vd-dim", selected === l.lessonId && "vd-selected"].filter(Boolean).join(" ");
             return <button key={l.lessonId} data-subject={l.subject} className={classes}
-              style={{ left: `calc(var(--name) + (100% - var(--name)) * ${col}/10 + 5px)`, top: 76 + row * 99, width: "calc((100% - var(--name))/10 - 10px)" }}
+              style={{ left: `calc(var(--name) + (100% - var(--name)) * ${col}/10 + 5px)`, top: `calc(var(--head) + 6px + ${row} * var(--row))`, width: "calc((100% - var(--name))/10 - 10px)" }}
               onClick={() => setSelected(selected === l.lessonId ? null : l.lessonId)}
               aria-label={`${kids[row].displayName} ${label(l.subject)} at ${SLOTS[col][1]}`}>
               <b>{label(l.subject)}</b>
-              <span>{original ? l.sectionId : missed ? (away.includes(slot) ? "Phone away" : "Missed · clash") : "✓ Can join"}</span>
+              <span>{original ? l.sectionId : missed ? (away.includes(slot) ? "Phone away" : "Missed") : "✓ Can join"}</span>
               {tag && <small>{tag}</small>}
             </button>;
           })}
@@ -203,7 +201,7 @@ export default function Demo() {
         <span>Original {clockOf(picked.originalSlot)} → This plan {clockOf(slotOf[picked.lessonId])}</span>
         <span>Whole class moves together</span>
       </div>}
-      {scene === 2 && <>
+      {scene === 2 && <div className="vd-history-area">
         <div className="vd-history-wrap" aria-live="polite">{compare
           ? <><History plan={cases["00000"]} title="Without history" /><History plan={cases["00001"]} title="With history" /></>
           : <History plan={plan} title={useHistory ? "With history · a fairer turn" : "Without history · Meera misses again"} />}
@@ -212,7 +210,7 @@ export default function Demo() {
           <p>Only earlier sibling clashes create priority. A busy phone or a cancelled lesson does not.</p>
           <button className="secondary" onClick={() => setCompare(v => !v)}>{compare ? "Show selected plan" : "Compare both results"}</button>
         </div>
-      </>}
+      </div>}
       {scene === 3 && <div className="vd-caption">
         <b>{calls ? "Eight free periods. Eight lessons the siblings can join." : "Ten free periods. Ten lessons the siblings can join."}</b>{" "}
         {calls ? "10:30 and 14:45 are reserved for work calls." : "Add the work calls to see the timetable change."}{" "}
