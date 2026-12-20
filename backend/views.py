@@ -108,6 +108,7 @@ def day_view(store, account, day, run, current):
         homes = {c["householdId"] for c in children}
         data = {"submittedHouseholds": len(homes.intersection(phones)),
                 "totalHouseholds": len(homes),
+                "teacherNames": {tid: t["displayName"] for tid, t in teachers.items() if t.get("displayName")},
                 "presentTeacherIds": sorted(t for t in teachers if marks.get(t) == "PRESENT"),
                 "absentTeacherIds": sorted(t for t in teachers if marks.get(t) == "ABSENT"),
                 "unconfirmedTeacherIds": sorted(teachers.keys() - marks.keys()),

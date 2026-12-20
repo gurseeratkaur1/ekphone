@@ -179,6 +179,7 @@ def start(store, dataset, day, previous):
 
 def api(event, context):
     account = None
+    dates = None
     try:
         route = event.get("routeKey")
         if route not in ROLES:
@@ -189,6 +190,8 @@ def api(event, context):
         day = (event.get("pathParameters") or {}).get("date")
         if not valid_date(day):
             raise Problem("INVALID_INPUT")
+        if route == GET and (event.get("queryStringParameters") or {}).get("calendar") == "1":
+            dates = [date for date, _ in store.query(f"DAYS#{dataset}")]
         pointer = calendar(store, dataset, day)
         body = body_for(event, route)
         if route in (PHONE, MARK):
@@ -196,7 +199,10 @@ def api(event, context):
         run, current = latest(store, dataset, day, pointer)
         if route == START:
             return reply(202, start(store, dataset, day, run))
-        return reply(200, day_view(store, account, day, run, current))
+        view = day_view(store, account, day, run, current)
+        if dates is not None:
+            view["schoolDates"] = dates
+        return reply(200, view)
     except Problem as error:
         code = error.code
         run_id = error.run_id if account and account["role"] == "COORDINATOR" else None
@@ -205,4 +211,7 @@ def api(event, context):
     except Exception:
         code, run_id = "INTEGRITY_ERROR", None
     status, message = ERRORS[code]
-    return reply(status, {"code": code, "message": message, "runId": run_id})
+    body = {"code": code, "message": message, "runId": run_id}
+    if dates is not None and code == "NOT_FOUND":
+        body["schoolDates"] = dates
+    return reply(status, body)

@@ -16,6 +16,13 @@ Parameters:
     Type: String
     AllowedPattern: '[-+]?[0-9]+'
     Default: '0'
+  ExistingWebBucket:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|[a-z0-9-]{3,63}'
+
+Conditions:
+  CreateWebBucket: !Equals [!Ref ExistingWebBucket, '']
 
 Resources:
   School:
@@ -64,8 +71,8 @@ Resources:
       AllowedOAuthFlowsUserPoolClient: true
       AllowedOAuthFlows: [code]
       AllowedOAuthScopes: [openid, ekphone/access]
-      CallbackURLs: [!Ref CallbackUrl, !Sub 'https://${Web.DomainName}/callback']
-      LogoutURLs: [!Ref CallbackUrl, !Sub 'https://${Web.DomainName}/callback']
+      CallbackURLs: [!Ref CallbackUrl, !Sub '${Gateway.ApiEndpoint}/callback']
+      LogoutURLs: [!Ref CallbackUrl, !Sub '${Gateway.ApiEndpoint}/callback']
       SupportedIdentityProviders: [COGNITO]
 
   WorkerRole:
@@ -166,60 +173,98 @@ Resources:
       ProtocolType: HTTP
   WebFiles:
     Type: AWS::S3::Bucket
+    Condition: CreateWebBucket
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
-  WebAccess:
-    Type: AWS::CloudFront::OriginAccessControl
+  # Public requests run separately from the authenticated school API.
+  WebRole:
+    Type: AWS::IAM::Role
     Properties:
-      OriginAccessControlConfig:
-        Name: !Ref WebFiles
-        OriginAccessControlOriginType: s3
-        SigningBehavior: always
-        SigningProtocol: sigv4
-  Web:
-    Type: AWS::CloudFront::Distribution
-    Properties:
-      DistributionConfig:
-        Enabled: true
-        DefaultRootObject: index.html
-        Origins:
-          - Id: site
-            DomainName: !GetAtt WebFiles.RegionalDomainName
-            OriginAccessControlId: !GetAtt WebAccess.Id
-            S3OriginConfig: {OriginAccessIdentity: ''}
-          - Id: api
-            DomainName: !Select [2, !Split ['/', !GetAtt Gateway.ApiEndpoint]]
-            CustomOriginConfig:
-              OriginProtocolPolicy: https-only
-              OriginSSLProtocols: [TLSv1.2]
-        DefaultCacheBehavior:
-          TargetOriginId: site
-          ViewerProtocolPolicy: redirect-to-https
-          Compress: true
-          # CachingOptimized. HTML is uploaded with no-cache.
-          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
-        CacheBehaviors:
-          - PathPattern: /v1/*
-            TargetOriginId: api
-            ViewerProtocolPolicy: https-only
-            AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
-            # CachingDisabled and AllViewerExceptHostHeader preserve bearer tokens.
-            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
-            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
-  WebRead:
-    Type: AWS::S3::BucketPolicy
-    Properties:
-      Bucket: !Ref WebFiles
-      PolicyDocument:
+      AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
           - Effect: Allow
-            Principal: {Service: cloudfront.amazonaws.com}
-            Action: s3:GetObject
-            Resource: !Sub '${WebFiles.Arn}/*'
-            Condition:
-              StringEquals:
-                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${Web}'
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReadSite
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub
+                  - 'arn:${AWS::Partition}:s3:::${Bucket}/*'
+                  - Bucket: !If [CreateWebBucket, !Ref WebFiles, !Ref ExistingWebBucket]
+  Web:
+    Type: AWS::Lambda::Function
+    Properties:
+      Role: !GetAtt WebRole.Arn
+      Runtime: python3.12
+      Handler: index.serve
+      MemorySize: 256
+      Timeout: 10
+      Environment:
+        Variables:
+          BUCKET: !If [CreateWebBucket, !Ref WebFiles, !Ref ExistingWebBucket]
+      Code:
+        ZipFile: |
+          import base64, os, re
+          import boto3
+
+          s3 = boto3.client("s3")
+          def serve(event, context):
+              method = event["requestContext"]["http"]["method"]
+              if method not in ("GET", "HEAD"):
+                  return {"statusCode": 405, "headers": {"Allow": "GET, HEAD"}}
+              key = event["rawPath"].removeprefix("/") or "index.html"
+              if key not in ("index.html", "callback", "favicon.svg", "siblings.svg") and not re.fullmatch(r"assets/[\w.-]+\.(js|css)", key):
+                  return {"statusCode": 404}
+              try:
+                  obj = s3.get_object(Bucket=os.environ["BUCKET"], Key=key)
+              except s3.exceptions.ClientError as error:
+                  if error.response["ResponseMetadata"]["HTTPStatusCode"] in (403, 404):
+                      return {"statusCode": 404}
+                  raise
+              with obj["Body"] as stream:
+                  body = base64.b64encode(stream.read()).decode() if method == "GET" else ""
+              cache = "public, max-age=31536000, immutable" if key.startswith("assets/") else "no-cache"
+              return {"statusCode": 200, "isBase64Encoded": True, "body": body,
+                      "headers": {"Content-Type": obj["ContentType"], "Cache-Control": cache,
+                                  "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"}}
+  WebProxy:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Gateway
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Web.Arn
+      IntegrationMethod: POST
+      PayloadFormatVersion: '2.0'
+  WebPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Web
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub 'arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Gateway}/*/*/*'
+  Home:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Gateway
+      RouteKey: 'ANY /'
+      Target: !Sub 'integrations/${WebProxy}'
+  WebPage:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Gateway
+      RouteKey: 'ANY /{page}'
+      Target: !Sub 'integrations/${WebProxy}'
+  WebAsset:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Gateway
+      RouteKey: 'ANY /assets/{file}'
+      Target: !Sub 'integrations/${WebProxy}'
   Auth:
     Type: AWS::ApiGatewayV2::Authorizer
     Properties:
@@ -292,9 +337,9 @@ Resources:
 
 Outputs:
   WebUrl:
-    Value: !Sub 'https://${Web.DomainName}'
+    Value: !GetAtt Gateway.ApiEndpoint
   WebBucket:
-    Value: !Ref WebFiles
+    Value: !If [CreateWebBucket, !Ref WebFiles, !Ref ExistingWebBucket]
   ApiUrl:
     Value: !GetAtt Gateway.ApiEndpoint
   TableName:

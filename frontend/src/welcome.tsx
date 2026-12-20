@@ -1,63 +1,80 @@
-import { useState } from "react";
-import { ArrowRight, CircleHelp, Clock3, GraduationCap, Smartphone } from "lucide-react";
-import { signIn, type ParentDay } from "./api";
-import { Dialog, Logo } from "./components/ui";
-import { FamilySchedule } from "./views";
+import { Fragment, useState } from "react";
+import { ArrowRight, Video } from "lucide-react";
+import { signIn, slotTime, type Subject } from "./api";
+import { Kid, LangToggle, Logo } from "./components/ui";
+import { clock, period, slotClock, subject, t, useLang } from "./i18n";
 
-const sample: ParentDay = {
-  children: [
-    { childId: "a", displayName: "Asha", sectionId: "3A" },
-    { childId: "k", displayName: "Kabir", sectionId: "5B" },
-  ],
-  phone: { confirmed: true, editable: false, blockedSlots: ["S05"] },
-  lessons: ([
-    ["a", "S01", "MATHS"], ["k", "S02", "ENGLISH"], ["a", "S02", "HINDI", "CLASH"],
-    ["k", "S03", "MATHS"], ["a", "S04", "ENGLISH"], ["k", "S05", "HINDI", "BLOCKED"],
-    ["a", "S06", "ENVIRONMENTAL_STUDIES"], ["k", "S07", "ENVIRONMENTAL_STUDIES"],
-  ] as const).map(([childId, slotId, subject, outcome], i) => ({
-    childId, slotId, lessonId: String(i), sectionId: childId === "a" ? "3A" : "5B",
-    subject, status: "SCHEDULED", outcome: outcome ?? "OFFERED", joinUrl: null,
-  })),
-};
+// A picture of the parent's school-day screen: nothing in it can be tapped, and it never follows the real clock.
+const kids = ["Asha", "Kabir"];
+const sections = ["3A", "5B"];
+const planned: [string, number, Subject][] = [["S01", 0, "MATHS"], ["S03", 1, "MATHS"], ["S04", 0, "ENGLISH"], ["S06", 0, "ENVIRONMENTAL_STUDIES"], ["S07", 1, "ENVIRONMENTAL_STUDIES"]];
 
-export function Welcome({ error }: { error?: string }) {
-  const [help, setHelp] = useState(false);
+function Pill({ text }: { text: string }) {
+  return <span className="join" aria-hidden="true"><Video />{text}</span>;
+}
+
+function SampleTimetable() {
+  return <section className="sample" aria-labelledby="sample-title">
+    <h2 id="sample-title">{t("sampleTitle")}</h2>
+    <p>{t("sampleSub")}</p>
+    <div className="now">
+      <p className="when">{t("sampleTurn", { time: `${slotClock("S02")} – ${clock("10:30")}`, name: kids[1] })}</p>
+      <div className="who"><Kid name={kids[1]} color={1} size="big" /><div><b>{kids[1]}</b><span>{t("classOf", { subject: subject("ENGLISH"), section: sections[1] })}</span></div></div>
+      <span className="primary" aria-hidden="true"><Video />{t("joinChild", { name: kids[1] })}</span>
+    </div>
+    <ul className="day-list">{planned.map(([slot, kid, lesson], i) => <Fragment key={slot}>
+      {slot === "S06" && <li className="lunch">{t("lunch", { time: `${clock("12:45")} – ${clock("13:15")}` })}</li>}
+      <li className={i === 0 ? "done" : undefined}>
+        <span className="t">{slotClock(slot)}<small>{period(slotTime(slot))}</small></span>
+        <Kid name={kids[kid]} color={kid} />
+        <span className="what"><b>{subject(lesson)}</b><span>{kids[kid]} · {sections[kid]}</span></span>
+        <Pill text={t("join")} />
+      </li>
+    </Fragment>)}</ul>
+    <div className="missed">
+      <h2>{t("cantJoin", { n: 2 })}</h2>
+      <ul>
+        <li><Kid name={kids[0]} color={0} size="small" /><div>
+          <b>{slotClock("S02")} · {subject("HINDI")} · {kids[0]}</b>
+          <span>{t("reasonClash", { name: kids[1], subject: subject("ENGLISH") })}</span>
+        </div></li>
+        <li><Kid name={kids[1]} color={1} size="small" /><div>
+          <b>{slotClock("S05")} · {subject("HINDI")} · {kids[1]}</b>
+          <span>{t("reasonAway")}</span>
+        </div></li>
+      </ul>
+    </div>
+  </section>;
+}
+
+export function Welcome({ error }: { error?: Parameters<typeof t>[0] }) {
+  useLang();
   const [message, setMessage] = useState(error);
   const [busy, setBusy] = useState(false);
   async function login() {
     setBusy(true);
-    try { await signIn(); } catch { setBusy(false); setMessage("Couldn’t open sign-in. Check your connection and try again."); }
+    try { await signIn(); } catch { setBusy(false); setMessage("signInFailed"); }
   }
 
   return (
     <div className="welcome">
-      <header className="mast">
-        <Logo />
-        <button className="quiet" onClick={() => setHelp(true)} aria-haspopup="dialog"><CircleHelp /> How it works</button>
-      </header>
+      <header className="mast"><Logo /><LangToggle /></header>
       <main className="intro">
         <div className="intro-copy">
           <img className="siblings" src="/siblings.svg" width="600" height="476" alt="" />
-          <h1>One phone.<br /><span>A fair turn for all.</span></h1>
-          <p>Plan online classes around one shared phone so every child can attend more lessons.</p>
-          {message && <div role="alert" className="error mb-4">{message}</div>}
-          <button className="primary" disabled={busy} onClick={login}>{busy ? "Signing in…" : "Sign in with your school"} <ArrowRight /></button>
-          <a className="sample-link" href="#sample">Explore a sample day</a>
+          <h1>{t("heroTitle1")}<br /><span>{t("heroTitle2")}</span></h1>
+          <p>{t("heroText")}</p>
+          {message && <div role="alert" className="error mb-4">{t(message)}</div>}
+          <button className="primary" disabled={busy} onClick={login}>{busy ? t("signingIn") : t("signIn")}</button>
+          <a className="sample-link" href="/?example">{t("exampleLink")} <ArrowRight /></a>
         </div>
-        <section id="sample" className="sample" aria-labelledby="sample-title">
-          <div className="row justify-between mb-4">
-            <h2 id="sample-title">Sample schedule</h2><span>Times in IST</span>
-          </div>
-          <FamilySchedule data={sample} live="S02" />
-        </section>
+        <SampleTimetable />
+        <ol className="steps">
+          <li><span>{t("step1Time")}</span><p><b>{t("step1")}</b>{t("step1Sub")}</p></li>
+          <li><span>{t("step2Time")}</span><p><b>{t("step2")}</b>{t("step2Sub")}</p></li>
+          <li><span>{t("step3Time")}</span><p><b>{t("step3")}</b></p></li>
+        </ol>
       </main>
-      {help && <Dialog title="How EkPhone works" close={() => setHelp(false)}>
-        <div className="instructions">
-          <Clock3 /><p><strong>Parents mark busy times</strong>From 18:00 IST the evening before class, select when your children can’t use the phone.</p>
-          <GraduationCap /><p><strong>Teachers confirm attendance</strong>Mark yourself present or absent from midnight. Both forms close at 08:00 IST or when planning starts, whichever comes first.</p>
-          <Smartphone /><p><strong>Families share a schedule</strong>Tap Join next to a class to open the classroom. If the school hasn’t published a plan by 09:00 IST, the original timetable appears.</p>
-        </div>
-      </Dialog>}
     </div>
   );
 }

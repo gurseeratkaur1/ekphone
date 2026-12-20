@@ -1,17 +1,20 @@
 """Five sequential objectives for the specialist school, scoring revision squared_v1."""
 
-import os
-from collections import defaultdict
+from collections import Counter, defaultdict
+import logging
 from time import monotonic
 from typing import Annotated, Literal
 
 from ortools.sat.python import cp_model as cp
 from pydantic import Field, StrictInt, field_validator
 
+from . import free_day
 from .daily import DailyInputs
 from .common import Count, Record
 from .specialist import AccessFailure, AccessModel, Schedule
 from .subject_history import HistoryDay, counts_for_day, summarize
+
+log = logging.getLogger(__name__)
 
 
 class Policy(Record):
@@ -20,14 +23,21 @@ class Policy(Record):
     access_loss_bps: Annotated[StrictInt, Field(ge=0, le=10_000)]
     scoring_revision: Literal["squared_v1"]
     seed: Literal[1]
+    workers: Annotated[StrictInt, Field(ge=1, le=6)]
     max_consecutive: Literal[2]
+    max_span_minutes: Literal[480]
 
-    @field_validator("version", "seed", "max_consecutive", mode="before")
+    @field_validator("version", "seed", "workers", "max_consecutive", "max_span_minutes", mode="before")
     @classmethod
     def strict_policy_integer(cls, value):
         if type(value) is not int:
             raise ValueError("policy settings must be integers")
         return value
+
+
+DEMO_POLICY = Policy(policyId="specialist", version=1, accessLossBps=0,
+                     scoringRevision="squared_v1", seed=1, workers=1,
+                     maxConsecutive=2, maxSpanMinutes=480)
 
 
 class Stage(Record):
@@ -47,7 +57,7 @@ class FairResult(Schedule):
 
 
 class StageFailure(RuntimeError):
-    """No partial timetable is returned when a stage fails."""
+    """No timetable is returned without a complete feasible assignment."""
 
     def __init__(self, phase, status, detail, stages=()):
         self.phase, self.status = phase, status
@@ -66,17 +76,14 @@ def _square_cost(old, new, divisor=1):
 
 
 def _cost_terms(model, loss, limit, old, divisor, label):
-    """Convex cost as the maximum of its segments: exact at integer losses, with a tight LP bound."""
-    points = [_square_cost(old, k, divisor) for k in range(limit + 1)]
-    steps = [b - a for a, b in zip(points, points[1:])]
-    if steps != sorted(steps):
-        raise ValueError("squared_v1 cost must be convex")
-    cost = model.new_int_var(0, points[-1], label)
-    # Later stages can change the losses even when the fairness score is locked.
-    if steps:
-        model.add_max_equality(cost, [points[k] + step * (loss - k)
-                                      for k, step in enumerate(steps, 1)])
-    return cost
+    """Linearize the incremental cost of losing the first, second, ... lesson."""
+    terms = []
+    for k in range(1, limit + 1):
+        reached = model.new_bool_var(f"{label}:at_least:{k}")
+        model.add(loss >= k).only_enforce_if(reached)
+        model.add(loss < k).only_enforce_if(~reached)
+        terms.append((_square_cost(old, k, divisor) - _square_cost(old, k - 1, divisor)) * reached)
+    return sum(terms)
 
 
 def _penalties(problem, prior):
@@ -132,90 +139,217 @@ def _recount(day, plan, prior):
     return penalty, subject
 
 
+def _complete_hint(problem, deadline):
+    """Verify the ACCESS timetable on the full model before optimizing losses."""
+    if monotonic() >= deadline:
+        return None
+    check = cp.CpSolver()
+    check.parameters.num_search_workers = 1
+    check.parameters.fix_variables_to_their_hinted_value = True
+    check.parameters.max_time_in_seconds = max(0.001, deadline - monotonic())
+    if check.solve(problem.model) not in (cp.OPTIMAL, cp.FEASIBLE):
+        return None
+    problem.model.clear_hints()
+    for i, value in enumerate(check.response_proto.solution):
+        problem.model.add_hint(problem.model.get_int_var_from_proto_index(i), value)
+    return check
+
+
 def solve_fair(day: DailyInputs, *, history: tuple[HistoryDay, ...], policy: Policy,
                budget_ms: int = 120_000) -> FairResult:
-    """Run all five objectives within one deadline. Only ACCESS may relax to a floor.
-
-    Each stage is proven OPTIMAL when its time slice allows, else it reports FEASIBLE with its best value."""
-    if not isinstance(policy, Policy) or type(budget_ms) is not int or not 0 <= budget_ms <= 120_000:
+    """Run all five objectives within one deadline. Only ACCESS may relax to a floor."""
+    if not isinstance(policy, Policy) or type(budget_ms) is not int or budget_ms < 0:
         raise StageFailure("ACCESS", "INVALID", "expected a supported policy and a valid time budget")
-    deadline = monotonic() + budget_ms / 1000
+    started = monotonic()
+    overall = started + min(budget_ms, 120_000) / 1000
     try:
-        problem = AccessModel(day)
+        problem = AccessModel(day, placement_only=True,
+                              workers=policy.workers, hint_until=monotonic() + min(15, budget_ms * 0.00078)
+                              if len(day.lessons) >= 40 else 0)
         prior = summarize(day, tuple(history))
     except (ValueError, AccessFailure) as exc:
         raise StageFailure("ACCESS", "INVALID", str(exc)) from exc
     model = problem.model
-    solver = cp.CpSolver()
-    # One search thread per CPU the machine (or Lambda's memory setting) provides.
-    solver.parameters.num_workers = os.cpu_count() or 1
-    solver.parameters.random_seed = policy.seed
-    # Presolve breaks the complete warm-start hint and costs seconds at 1,000 pupils.
-    solver.parameters.cp_model_presolve = False
-    # Full linear relaxation proves the convex fairness bound in seconds instead of minutes.
-    solver.parameters.linearization_level = 2
+    # Allow time for worker shutdown and final validation.
+    shared_deadline = overall - min(1.0, budget_ms / 100000)
     stages = []
+    stage_started = started
+    witness = None
+    solver = None
 
-    solution = []
-    # Share of the remaining budget per stage. A stage proven early leaves its time to the rest.
-    weights = {"ACCESS": 4, "FAIRNESS": 3, "SUBJECT": 1, "RECOVER": 1, "MOVES": 1}
-
-    def run(name, expression, maximize=False):
-        nonlocal solution
+    def run(name, expression, maximize=False, *, seed=None):
+        nonlocal stage_started, solver
         if maximize:
             model.maximize(expression)
         else:
             model.minimize(expression)
         start = monotonic()
-        if start >= deadline:
-            raise StageFailure(name, "TIMEOUT", "shared deadline expired", stages)
-        left = sum(w for stage, w in weights.items() if stage not in {s.name for s in stages})
-        stage_end = start + (deadline - start) * weights[name] / left
-        # Start from the previous stage's full solution, or complete its timetable (the
-        # reference one for ACCESS) when this stage added variables.
-        if len(solution) == len(model.proto.variables):
-            problem.hint(solution)
-        else:
-            problem.warm_start(solver, stage_end - start, solution)
-        solver.parameters.max_time_in_seconds = max(0.0, stage_end - monotonic())
-        status = solver.solve(model)
+        best = seed
+        bound = None
+        status = cp.UNKNOWN
+        search = cp.CpSolver()
+        search.parameters.num_search_workers = policy.workers
+        search.parameters.random_seed = policy.seed
+        if name == "FAIRNESS" and witness is not None:
+            from .section_solver import optimize
+            status, best, bound, cuts = optimize(
+                problem, fairness, maximum, floor, witness, policy.workers, deadline, bound_until)
+            log.info("Teacher conflict cuts=%d", cuts)
+            if status == cp.OPTIMAL and monotonic() < deadline:
+                model.add(fairness >= bound)
+                model.clear_hints()
+                for i in range(len(model.proto.variables)):
+                    var = model.get_int_var_from_proto_index(i)
+                    model.add_hint(var, best.value(var))
+                search.parameters.max_time_in_seconds = max(0.001, deadline-monotonic())
+                status = search.solve(model)
+                if status == cp.OPTIMAL:
+                    best = search
+            elif status == cp.OPTIMAL:
+                status = cp.UNKNOWN
+        elif start < deadline:
+            search.parameters.max_time_in_seconds = deadline - start
+            status = search.solve(model)
+            if status in (cp.OPTIMAL, cp.FEASIBLE):
+                # Never read a previous stage's response as this stage's solution.
+                try:
+                    has_solution = search.response_proto.status in (cp.OPTIMAL, cp.FEASIBLE)
+                except RuntimeError:
+                    has_solution = False
+                if has_solution:
+                    bound = int(search.best_objective_bound)
+                    value = search.value(expression)
+                    if best is None or (value >= best.value(expression) if maximize
+                                        else value <= best.value(expression)):
+                        best = search
+                    elif status == cp.OPTIMAL:
+                        status = cp.MODEL_INVALID
         end = monotonic()
-        # Keep the best solution if this stage has not proven optimality.
-        found = status in (cp.OPTIMAL, cp.FEASIBLE)
-        optimum = solver.value(expression) if found else None
-        stages.append(Stage(name=name, solverStatus=status.name, optimum=optimum,
-                            elapsedMs=round((end - start) * 1000)))
+        conditional = any(s.solver_status != "OPTIMAL" for s in stages)
+        found = best is not None and status in (cp.UNKNOWN, cp.FEASIBLE, cp.OPTIMAL)
+        value = best.value(expression) if found else None
+        # Only complete original-model witnesses can be carried forward.
+        # A proof under fixed, unproven earlier values is conditional.
+        proven = found and status == cp.OPTIMAL and not conditional
+        label = ("OPTIMAL" if proven else "FEASIBLE") if found else status.name
+        stages.append(Stage(name=name, solverStatus=label, optimum=value,
+                            elapsedMs=round((end-stage_started)*1000)))
+        stage_started = end
         if status == cp.MODEL_INVALID:
             raise StageFailure(name, "INVALID", "invalid solver model", stages)
         if status == cp.INFEASIBLE:
             code = "INFEASIBLE" if name == "ACCESS" else "INVALID"
             raise StageFailure(name, code, "no feasible solution for this stage", stages)
-        # Multi-threaded CP-SAT can stop a little after its time limit. The worker keeps
-        # 60 s (RESERVE_MS) after the budget, so a few seconds over is safe.
-        if end > deadline + 5 or not found:
-            raise StageFailure(name, "TIMEOUT", "shared deadline expired", stages)
-        solution = list(solver.response_proto.solution)
-        return optimum
+        if end > overall or not found:
+            timed_out = end >= deadline or end > overall
+            raise StageFailure(name, "TIMEOUT" if timed_out else "INCOMPLETE",
+                               "deadline or missing feasible assignment", stages)
+        if name == "RECOVER" and not any(p.lost for p in prior.values()):
+            bound = value
+        if proven:
+            bound = value
+        log.info("%s %s candidate=%s bound=%s", name, label, value, bound,
+                 extra={("conditional_stage" if conditional else "stage_name"): name,
+                        "incumbent": value, "objective_bound": bound,
+                        "search_status": status.name})
+        solver = best
+        if name not in ("ACCESS", "MOVES"):
+            model.clear_hints()
+            for i in range(len(model.proto.variables)):
+                var = model.get_int_var_from_proto_index(i)
+                model.add_hint(var, solver.value(var))
+        return value
 
+    # Reserve time for a full assignment and the remaining priorities.
+    deadline = started + (shared_deadline-started)*0.4
     maximum = run("ACCESS", problem.access, maximize=True)
+    deadline = min(stage_started + 14.8, stage_started + (shared_deadline-stage_started)*0.5)
     floor = access_floor(len(day.required_pairs), maximum, policy)
+    compact = free_day.eligible(day, prior)
+    decompose = compact and 40 <= len(day.lessons) <= 100
+    if compact:
+        model.clear_hints()
+        for i, value in enumerate(solver.response_proto.solution):
+            model.add_hint(model.get_int_var_from_proto_index(i), value)
+        remaining = max(0, deadline-monotonic())
+        bound_until = monotonic() + min(6.0, remaining*0.49)
+        fairness, subject = free_day.penalties(
+            problem, maximum, bound_until=0 if decompose else bound_until)
+    else:
+        # The floor may allow a different stream even if it credits fewer siblings.
+        placements = {k: solver.value(v) for k, v in problem.x.items()}
+        slots = {lid: slot for (lid, slot), active in placements.items() if active}
+        streams = set(problem._streams(solver, slots))
+        problem = AccessModel(day)
+        model = problem.model
+        for key, value in placements.items():
+            model.add_hint(problem.x[key], value)
+        for key, variable in problem.selected.items():
+            if variable.index != problem.x[key[1:]].index:
+                model.add_hint(variable, int(key in streams))
+        fairness, subject = _penalties(problem, prior)
+    # Do not spend the access tolerance against an unproven maximum.
+    if stages[0].solver_status != "OPTIMAL":
+        model.add(problem.access == maximum)
     model.add(problem.access >= floor)
     model.add(problem.access <= maximum)
-    fairness, subject = _penalties(problem, prior)
-    best_fairness = run("FAIRNESS", fairness)
+    if decompose and stages[0].solver_status == "OPTIMAL":
+        from .fair_hint import improve
+        from .precompute import fairness_cache
+        remaining = max(0, deadline-monotonic())
+        # Prepared requests can spend more of the budget finding a good
+        # incumbent. No cached or heuristic solution can replace a proof.
+        key = tuple(Counter(tuple(sorted(s)) for s in problem.home_sections.values()
+                            if len(s) > 1).items())
+        share = 0.55 if key in fairness_cache else 0.49
+        witness = improve(problem, fairness, floor, policy.workers,
+                          monotonic() + min(24, remaining*share))
+        bound_until = min(deadline-0.5, monotonic()+min(7, (deadline-monotonic())*0.7))
+    seed = None
+    if witness is None and len(problem.tasks) >= 40:
+        seed = _complete_hint(problem, min(deadline, monotonic()+2))
+    best_fairness = run("FAIRNESS", fairness, seed=seed)
     model.add(fairness == best_fairness)
-    best_subject = run("SUBJECT", subject)
+
+    def seed_secondary(name, expression, misses):
+        if not hasattr(problem, "section_master") or deadline - monotonic() < 2:
+            return solver
+        from .secondary import improve_secondary
+        candidate, bound = improve_secondary(
+            problem, solver, best_fairness, misses, policy.workers,
+            monotonic() + min(8, (deadline-monotonic())*0.3))
+        if bound > candidate.value(expression):
+            raise StageFailure(name, "INVALID", "bound contradicts witness", stages)
+        model.add(expression >= bound)
+        model.add(expression <= candidate.value(expression))
+        model.clear_hints()
+        for i in range(len(model.proto.variables)):
+            var = model.get_int_var_from_proto_index(i)
+            model.add_hint(var, candidate.value(var))
+
+        return candidate
+
+    history_free = not any(p.lost for p in prior.values())
+    deadline = stage_started + (shared_deadline-stage_started)*(0.32 if history_free else 1/3)
+    best_subject = run("SUBJECT", subject, seed=seed_secondary("SUBJECT", subject, None))
     model.add(subject == best_subject)
-    recovered = run("RECOVER", problem.access, maximize=True)
+    if history_free:
+        # Once SUBJECT is fixed, every current loss has weight one.
+        model.add(problem.access == len(day.required_pairs) - best_subject)
+    deadline = stage_started + (shared_deadline-stage_started)*(0.05 if history_free else 0.5)
+    recovered = run("RECOVER", problem.access, maximize=True, seed=solver)
     model.add(problem.access == recovered)
-    moves = run("MOVES", problem.moves)
+    deadline = shared_deadline
+    moves = run("MOVES", problem.moves, seed=seed_secondary("MOVES", problem.moves, best_subject))
     try:
         plan = problem.extract(solver)
     except AccessFailure as exc:
         raise StageFailure("MOVES", "INVALID", str(exc), stages) from exc
     if (plan.accessible != recovered or plan.moved_lessons != moves
             or _recount(day, plan, prior) != (best_fairness, best_subject)):
-        raise StageFailure("MOVES", "INVALID", "recount disagrees with stage optima", stages)
+        raise StageFailure("MOVES", "INVALID", "recount disagrees with stage values", stages)
+    if monotonic() > overall:
+        raise StageFailure("MOVES", "TIMEOUT", "assignment completed after deadline", stages)
     return FairResult(**plan.model_dump(by_alias=True), stages=tuple(stages),
                       maxAccessible=maximum, minAccessible=floor, fairnessPenalty=best_fairness,
                       subjectPenalty=best_subject, scoringRevision=policy.scoring_revision)

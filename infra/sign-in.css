@@ -1,0 +1,68 @@
+.background-customizable {
+  background-color: #ffffff;
+  border: 1px solid #e2e6ee;
+  border-radius: 20px;
+  margin-top: clamp(0px, calc(50vh - 270px), 250px);
+  padding: 0 8px 8px;
+  box-shadow: 0 12px 42px rgba(23,44,80,0.10), 0 0 0 100vmax #fffcf5;
+}
+.banner-customizable {
+  padding: 16px 0px 0px 0px;
+  background-color: #ffffff;
+  border-radius: 20px 20px 0 0;
+}
+.logo-customizable {
+  max-width: 96%;
+  max-height: 100%;
+}
+.textDescription-customizable {
+  display: block;
+  color: #51607a;
+  font-size: 15px;
+  padding-top: 2px;
+  padding-bottom: 16px;
+}
+.label-customizable {
+  color: #172c50;
+  font-weight: 600;
+}
+.inputField-customizable {
+  width: 100%;
+  height: 46px;
+  margin: 2px 0 12px;
+  padding: 0 12px;
+  font-size: 16px;
+  color: #172c50;
+  background-color: #ffffff;
+  border: 1px solid #96a6bd;
+  border-radius: 10px;
+  box-shadow: none;
+}
+.inputField-customizable:focus {
+  border-color: #244bd6;
+  outline: 2px solid #244bd6;
+  outline-offset: 1px;
+}
+.submitButton-customizable {
+  width: 100%;
+  height: 48px;
+  margin: 22px 0px 4px 0px;
+  font-size: 16px;
+  font-weight: bold;
+  color: #ffffff;
+  background-color: #244bd6;
+  border: none;
+  border-radius: 12px;
+}
+.submitButton-customizable:hover {
+  color: #ffffff;
+  background-color: #1738bc;
+}
+.errorMessage-customizable {
+  padding: 12px;
+  margin: 0px 0px 12px 0px;
+  color: #952b26;
+  background: #fff1e9;
+  border: 1px solid #f2c6bc;
+  border-radius: 10px;
+}

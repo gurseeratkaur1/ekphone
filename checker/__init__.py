@@ -1,7 +1,7 @@
-"""Independent EkPhone validation. The checker imports no scheduling code."""
+"""Existing backend import paths for the T2 independent checker."""
 
-from .specialist import independent_checker
+from scheduling_engine.checker import check
 
-check = independent_checker  # name the backend imports
+independent_checker = check
 
 __all__ = ["check", "independent_checker"]

@@ -4,7 +4,7 @@ Hackathon MVP · 19 December 2026 · Asia/Kolkata
 
 Build the backend for 750 students in 25 sections sharing 453 household phones. Publish one independently checked schedule for each school date. If there is no publication at 09:00 IST, serve the original timetable with absent teachers’ lessons cancelled.
 
-**Implementation scope.** The backend owns the four HTTP routes, the asynchronous worker, DynamoDB storage, the solver adapter, publication and role-specific responses. `scheduling_engine/` is the solver and `checker/` provides `check(request, output)`; both run in the worker. See [solver and checker status](#solver-and-checker-status).
+**Implementation scope.** The backend owns the four HTTP routes, the asynchronous worker, DynamoDB storage, the solver adapter, publication and role-specific responses. `scheduling_engine/` contains the T2 solver and `scheduling_engine/checker.py` provides `check(request, output)`; both run in the worker. See [solver and checker status](#solver-and-checker-status).
 
 ## Architecture at a glance
 
@@ -176,7 +176,7 @@ Allow one active run per dataset and date. The existing `Day.runId` both locks i
 
 | Source fields | Destination fields | Mapping / rule |
 | --- | --- | --- |
-| POST /runs, coordinator, Day, service time | Run RUNNING and Day.runId | From 08:00 with at least three minutes left, create the Run and update Day in one transaction. Invoke runWorker asynchronously after commit and return 202 on acceptance. |
+| POST /runs, coordinator, Day, service time | Run RUNNING and Day.runId | Create the Run and update Day in one transaction. Invoke runWorker asynchronously after commit and return 202 on acceptance. |
 | GET day or POST /runs with RUNNING and now ≥ expiresAt | Run.state = FAILED | Conditionally set failureReason = EXPIRED and finishedAt = now if still RUNNING and expired. Re-read if the condition loses a race. Keep Day.runId set. |
 | Days drawer, newest first, before date; each Day's Run | Run.priorPublishedRuns | Skip days with no run or a non-PUBLISHED run; follow pages until four. Kept on Run for debugging even though closed days always give the same answer. |
 | startedAt | Run.expiresAt | startedAt + 14 minutes, inside the worker's 15-minute Lambda limit. The worker keeps 60 seconds of it for checking, saving and publishing. |
@@ -212,7 +212,7 @@ The request and result follow the solver's Pydantic models in `scheduling_engine
 | `lessons` | `{ lessonId, sectionId, teacherId, subject, originalSlot, cancelled }` | Every lesson, sorted by lessonId; cancelled = the teacher's mark is ABSENT. **No joinUrl.** |
 | `history` | `HistoryDay[] (up to 4, newest first)` | Built from the Household Results of Run.priorPublishedRuns (stage 7). |
 | `policy` | `{ policyId: "specialist", version: 1, accessLossBps, scoringRevision: "squared_v1", seed: 1, maxConsecutive }` | accessLossBps and maxConsecutive from Dataset.policy; the other values are constants the current solver requires. Teachers are available all day: there is no span limit. |
-| `budgetMs` | `min(SOLVER_MAX_BUDGET_MS, expiresAt − now − RESERVE_MS)` | SOLVER_MAX_BUDGET_MS is the solver's cap, 120,000. RESERVE_MS = 60,000 for checking, saving and publishing. If ≤ 0, fail the run with SOLVER_TIMEOUT without calling the solver. |
+| `budgetMs` | `min(SOLVER_MAX_BUDGET_MS, expiresAt − now − RESERVE_MS)` | The worker allows 60,000 ms for solving and reserves 60,000 ms for checking, saving and publishing. If ≤ 0, fail the run with SOLVER_TIMEOUT without calling the solver. |
 | `inputDigest` | `scheduling_engine.wire.input_digest(request)` | Computed last, over everything except runId, inputDigest and budgetMs. |
 
 Canonical input requires exact fields, sorted lists, integer values and explicit nulls. Compute the digest last. The solver rejects noncanonical input with `NON_CANONICAL_FIELDS`. An unreadable run identity raises `EnvelopeError`. Map it to `INVALID_INPUT` on the accepted run.
@@ -279,13 +279,13 @@ def build_request(run, dataset, children, teachers, lessons, availability, atten
 output = solve(build_request(...))   # SolveOutput model; output.status, output.outcomes, ...
 ```
 
-The final line illustrates the call. Pass the actual arguments listed in `build_request`. The solver uses one search thread per CPU the machine provides.
+The final line illustrates the call. Pass the actual arguments listed in `build_request`. The compact v1 policy selects six solver workers internally.
 
 ### SolveOutput v1
 
 | Field | Type | Use in the backend |
 | --- | --- | --- |
-| `status` | `OPTIMAL \| INFEASIBLE \| INCOMPLETE \| TIMEOUT \| INVALID` | Only OPTIMAL goes on to the checker. Otherwise the run fails (failure reason mapping in [API](#run-failure-reasons)). |
+| `status` | `OPTIMAL \| FEASIBLE \| INFEASIBLE \| INCOMPLETE \| TIMEOUT \| INVALID` | Complete OPTIMAL and FEASIBLE candidates go to the checker. Otherwise the run fails (failure reason mapping in [API](#run-failure-reasons)). |
 | `runId, inputDigest, scoringRevision` | `UUID; hex; "squared_v1"` | Must match the request; checked by the check adapter in stage 5. |
 | `stages` | `{ name, solverStatus, optimum, elapsedMs }[]` | ACCESS, FAIRNESS, SUBJECT, RECOVER, MOVES. Read by the checker; elapsedMs goes to logs. |
 | `placements` | `{ lessonId, slotId }[]` | Active lessons only. Cancelled lessons are added by the backend in stage 6. |
@@ -349,7 +349,7 @@ Pass the same request and result to the independent checker in the same worker i
 
 | Piece | Interface | Rule |
 | --- | --- | --- |
-| Checker module | `check(request: dict, output: dict) -> dict` returning a CheckReport | Owned by the checker teammate. Same container image. Receives copies of the exact request and result dicts. |
+| Checker module | `check(request: dict, output: dict) -> dict` returning a CheckReport | `scheduling_engine.checker.check` in the same container image. Receives copies of the exact request and result dicts. |
 | CheckReport | `passed: Bool; checkerRevision: ID; resultDigest: hex; recounted: Totals (10 fields)?; violations: Violation[]; checkedAt: Instant (UTC, milliseconds, Z)` | Model `CheckReport` in `scheduling_engine/wire.py`. |
 | Check adapter | `scheduling_engine.exchange.check_and_prepare(SolveInput.model_validate(request), output, check)` | Binds the report to this run: run ID, input digest, scoring revision, result digest and recounted totals must match, passed = true and no violations. Raises ValueError otherwise. Its returned history row is not used (history comes from Household Results). |
 | Outcome | `Pass → stage 6. ValueError, checker exception or missing checker → Run FAILED, failureReason VALIDATION_FAILED.` | Nothing about the check is stored. Log only safe status, timing and rule names. |
@@ -447,9 +447,9 @@ Resolve expiry first. Evaluate the following rows in order. The phase is indepen
 | Phase and condition | What GET day returns |
 | --- | --- |
 | PUBLISHED · current Run published | Return the checked result for the caller’s role, including after 09:00. |
-| FALLBACK · unpublished at or after 09:00 | Use originalSlot. Cancel lessons of absent teachers with null slot and link. Give active links only to authorized parents and teachers. Outcomes and totals are null. Families choose who uses the phone. Nothing is published or added to history. |
 | GENERATING · unexpired RUNNING attempt | Return the current run status. Lessons and timetable are empty, totals null. Poll GET day. |
-| OPEN · all other cases before 09:00 | Return empty lessons and timetable with null totals. A coordinator may start or retry only in the start window. A failed attempt keeps inputs locked. |
+| FALLBACK · unpublished at or after 09:00 | Use originalSlot. Cancel lessons of absent teachers with null slot and link. Give active links only to authorized parents and teachers. Outcomes and totals are null. Families choose who uses the phone. Nothing is published or added to history. |
+| OPEN · all other cases before 09:00 | Return empty lessons and timetable with null totals. A failed attempt keeps inputs locked. |
 
 Never log tokens, names, URLs, availability or full solver input or output. An offer records suggested access. It does not establish actual classroom attendance.
 
@@ -480,6 +480,8 @@ All four routes require HTTPS and a Cognito access token. Verify the token, reso
 
 ### GET day flow
 
+The first GET can include `?calendar=1` to return the account's school dates in `schoolDates`, including on a 404 for a day off. Later requests can omit it.
+
 1. Verify the token, resolve Account and read the pre-created Day. Use strong reads for Day, Run and published household results.
 2. If the current run has expired, apply [expiry recovery](#expiry-recovery-on-get-and-post) even after 09:00. Derive the [day phase](#get-day-phases) from the refreshed state.
 3. Build the role view. Parents see their active children and phone, teachers see their attendance and lessons, and coordinators see counts and marks. Add the published or fallback timetable only as the phase allows. Missing required published data is an integrity error.
@@ -492,8 +494,8 @@ All four routes require HTTPS and a Cognito access token. Verify the token, reso
 
 ### Run start in the API handler
 
-1. Verify the coordinator and school date. Apply [expiry recovery](#expiry-recovery-on-get-and-post) before the start-window check, even if no new start is allowed.
-2. Return 409 ALREADY_PUBLISHED for a publication or 409 RUN_ACTIVE for a live run. Otherwise require 08:00 or later and at least 180,000 ms until 09:00 IST. Recheck immediately before the [start transaction](#atomic-start-and-retry).
+1. Verify the coordinator and school date. Apply [expiry recovery](#expiry-recovery-on-get-and-post).
+2. Return 409 ALREADY_PUBLISHED for a publication or 409 RUN_ACTIVE for a live run. Otherwise the coordinator may [start or retry](#atomic-start-and-retry) at any time. The app asks for confirmation because starting locks responses for that date.
 3. After commit, invoke runWorker with `InvocationType = Event` and `{ datasetId, date, runId }`. Return 202 with the accepted RUNNING status. On a definite invocation failure, mark the unclaimed RUNNING attempt FAILED with STAGING_FAILED and return 503. If delivery is uncertain, read the current state and let the claim or expiry resolve it.
 
 ### Run worker and exclusive claim
@@ -651,14 +653,13 @@ If siblings share the selected section lesson, credit both children. If S01 is b
 | `DEMO_OFFSET_SECONDS` | Signed integer, default 0. Configure the same value on api and runWorker in the demo environment only. |
 | `expiresAt` | startedAt + 14 minutes. |
 | `RESERVE_MS` | 60,000: time kept after solving for checking, saving and publishing. |
-| `SOLVER_MAX_BUDGET_MS` | 120,000 (the solver's cap). |
+| `SOLVER_MAX_BUDGET_MS` | 60,000 ms per worker run. Use 15,000 ms when there are no busy slots, absent teachers or prior plans. The solver accepts up to 120,000 ms. |
 | `Dataset.policy` | maxConsecutive 2; accessLossBps 100. |
 
 ### Solver and checker status
 
 - **Scale.** The solver accepts one or more specialists per subject (the full fixture has 20) and enforces only the two-consecutive-blocks rule.
-- **Time.** All five stages share `budgetMs` (≤ 120,000 ms) and use one search thread per available CPU. Each stage gets a share of the remaining time (ACCESS 4, FAIRNESS 3, SUBJECT 1, RECOVER 1, MOVES 1) and starts from the previous stage's solution (ACCESS from the original timetable). A stage proven in time reports `OPTIMAL`; otherwise it keeps its best solution, reports `FEASIBLE`, and later stages lock that value. `SolveOutput.status` is `OPTIMAL` when all five stages returned a solution.
-- **Measured (full fixture, 30 per class, 120 s budget, 8 threads).** All present, no blocks: every stage proven in 10 s (2,914 of 3,000 offered, 86 clashes, the lower bound, 0 moved). About 60% of households blocking 0–4 slots and two teachers absent: published in 120 s, 2,386 of 2,700 offered, 59 lessons moved.
+- **Time.** All five stages share the request budget. The compact backend policy chooses six workers. The backend success code is `OPTIMAL` for any complete timetable, including feasible results. Use `output.proven_optimal` to determine whether every stage proved optimality. Extended v1 distinguishes `FEASIBLE` at the top level as well.
 - **Checker.** `checker.check` recomputes every constraint, outcome, total and score independently and accepts stages that are `OPTIMAL` or `FEASIBLE`.
 
 **Publication rule.** Only the worker that claims the run may stage its results. Publish only after independent validation and verification of every active household. If nothing is published at 09:00 IST, return `FALLBACK`. Only published outcomes feed future fairness scores.

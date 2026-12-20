@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 IST = ZoneInfo("Asia/Kolkata")
 OFFSET = timedelta(seconds=int(os.getenv("DEMO_OFFSET_SECONDS", "0")))
 RESERVE_MS = 60_000
-SOLVER_MAX_BUDGET_MS = 120_000
+SOLVER_MAX_BUDGET_MS = 60_000
 SLOTS = tuple(f"S{i:02}" for i in range(1, 11))
 SUBJECTS = ("ENGLISH", "HINDI", "MATHS", "ENVIRONMENTAL_STUDIES")
 OUTCOMES = ("CANCELLED", "BLOCKED", "OFFERED", "CLASH")

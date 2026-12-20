@@ -10,17 +10,40 @@ A daily timetable that helps siblings share one phone when winter smog moves sch
 | --- | --- |
 | [backend/](backend/) | Lambda handlers: four API routes, run worker, DynamoDB store, solver adapter, role views |
 | [scheduling_engine/](scheduling_engine/) | OR-Tools CP-SAT solver, called in process by the worker (`exchange.solve`) |
-| [checker/](checker/) | Independent checker, `check(request, output)`, run before every publication |
+| [scheduling_engine/checker.py](scheduling_engine/checker.py) | T2 independent recount before publication. [checker/](checker/) keeps the prior import paths working. |
 | [infra/](infra/), [Dockerfile](Dockerfile), [deploy.sh](deploy.sh) | ECR, Lambda, Cognito, HTTP API and DynamoDB; build and release |
 | [fixtures.py](fixtures.py), [seed.py](seed.py) | 750-pupil school generator and data/account setup |
 | [frontend/](frontend/) | React web app for parents, teachers and the coordinator |
+
+## Three-family walkthrough
+
+Open [the example](https://xsc8nzsp70.execute-api.ap-south-1.amazonaws.com/?example) or use **Try the three-family example** on the homepage. Every calendar day is selectable. This isolated replay uses synthetic data and requires no sign-in. Dates label the selected day and the two preceding school days. No change writes to DynamoDB or locks a real schedule.
+
+1. Start with all phones free. Three siblings have 12 different classes concentrated in four slots. They can join four. The twins share four streams in 3B for eight offers, and Riya has four. That makes 16 of 24. Moving six classes gives the siblings ten slots, raising the total to 22. The two remaining misses are unavoidable.
+2. Switch off history, then restore it. The same 22 lessons are possible either way. Compare the three-day missed subjects table. With history, each sibling misses two lessons over three days.
+3. Select work calls and the Maths teacher’s absence. The siblings need nine classes and have eight free slots. Their offers rise from four to eight. The twins and Riya have nine offers between them. The total goes from 13 of 18 to 17 of 18. The six cancelled child-lessons are excluded.
+4. Try the market and delivery constraints separately. Compare which whole-section classes moved and which families benefited. Offers measure possible access, not recorded attendance.
+
+### Rebuild and test
+
+The specialist engine and checker come from `origin/codex/t2-specialist-scheduling` at `ffbc0b8`. The worker keeps its compact v1 request and role-specific projections. The engine also accepts extended v1. Every candidate must pass `check_and_prepare` before staging.
+
+```sh
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r scheduling_engine/requirements-dev.txt boto3
+.venv/bin/python -m pytest -q scheduling_engine/tests tests
+.venv/bin/python showcase.py
+npm --prefix frontend run build
+```
+
+`showcase.py` uses the six-child T2 school, backend adapter, solver, checker and publication mapping. It solves two prior days and the 32 combinations of three phone constraints, one absence and the history switch. It saves only the public example data to `frontend/src/showcase.json`. Equal-score assignments can vary on regeneration. Regenerate when changing the model or example. The browser loads the checked plans on demand. Normal signed-in plans still run on the worker.
 
 ## Prepare school data
 
 Copy [full.example.json](infra/full.example.json) into the ignored `local/` directory as `school.json`. The sample dates, usernames and non-routable host illustrate the configuration. Replace them for the deployment.
 
 - List only permitted school dates in `schoolDates`. Omit holidays. Set `joinedOn` for the full roster. Optional `enrollment` maps individual child IDs to planned joining dates.
-- The web app shows fictional names for generated parent usernames (`parent-h1` through `parent-h453`), student labels and teacher placeholders, independently of the clock. Existing profile and roster names take precedence.
+- For a new roster, `teacherNames` maps teacher IDs to display names. Only the coordinator receives this list. The web app shows fictional names for generated parent usernames (`parent-h1` through `parent-h453`), student labels and teacher placeholders, independently of the clock. Existing profile and roster names take precedence.
 - The full generator fills 25 sections of 30 pupils (`CLASS_SIZE` in `fixtures.py`) and 453 households, including the eight same-section sibling pairs. It assigns five specialists per subject, one per grade, rotating the original slots across sections. IDs are `C0001`–`C0750`, `H1`–`H453`, `T<subject number><grade>` and `L<section>_<subject number>`. Subject numbers follow English, Hindi, Maths and Environmental Studies in that order.
 - Set `joinHost` to the approved lowercase hostname. By default the link is `https://<joinHost>/<lessonId>`. Optional `joinUrls` maps lesson IDs to exact HTTPS links on that host. Join opens a classroom preview for the homepage sample and placeholder hosts such as `meet.example.com`. Use real meeting URLs for video calls.
 - Each account takes a Cognito `username`. Use one household for a parent, one teacher for a teacher, and neither for a coordinator. Each subject has one dataset and role. The setup script suppresses invitations and prompts for a permanent password for users in the initial password-change state. Keep passwords out of JSON.
@@ -29,10 +52,10 @@ Copy [full.example.json](infra/full.example.json) into the ignored `local/` dire
 
 | Setting | Value |
 | --- | --- |
-| API base URL | `https://xsc8nzsp70.execute-api.ap-south-1.amazonaws.com` |
+| Public app and API | [Open EkPhone](https://xsc8nzsp70.execute-api.ap-south-1.amazonaws.com/) |
 | Cognito domain | `https://ekphone-in-7c12f91b.auth.ap-south-1.amazoncognito.com` |
 | Pool / public client | `ap-south-1_93WncscRH` / `3k7vk4421rbnm42n2ugbrukl2b` |
-| Callback | `http://localhost:3000/callback` |
+| Callbacks | `https://xsc8nzsp70.execute-api.ap-south-1.amazonaws.com/callback` and `http://localhost:3000/callback` |
 | Scopes | `openid ekphone/access` |
 | DynamoDB table | `ekphone-School-UK51ZAF3CE1F` |
 
@@ -53,6 +76,10 @@ export DEMO_OFFSET_SECONDS=0
 ```
 
 The Mumbai account currently limits Lambda memory to 3,008 MB. Restore the design value `WORKER_MEMORY_MB=10240` once the account supports it.
+
+The Mumbai demo uses `DEMO_OFFSET_SECONDS=127285`. Keep that value for demo updates. The zero setting above restores real time. The stack's `WebUrl` is the public site. A separate Lambda serves the built website from private S3 storage on the same gateway as the authenticated school API. Keep the existing `ExistingWebBucket` parameter on updates. New stacks create their own bucket by default.
+
+The full release also applies the EkPhone sign-in theme. To update only the hosted sign-in page of an existing stack, set `AWS_PROFILE`, `AWS_REGION` and `STACK_NAME` as above and run `./deploy.sh --apply-sign-in`. This uploads `infra/sign-in.css` and `infra/sign-in.png` to the stack's Cognito app client. The deployer needs `cognito-idp:SetUICustomization`.
 
 Seeding is separate and optional. Leave this command out to keep DynamoDB empty.
 

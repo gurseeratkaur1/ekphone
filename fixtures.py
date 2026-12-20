@@ -125,8 +125,13 @@ def build(config, demo=None):
     for pupil in children:
         pupil["displayName"] = "Student " + pupil["childId"]
         pupil["joinedOn"] = overrides.get(pupil["childId"], pupil["joinedOn"])
+    names = config.get("teacherNames", {})
+    require(set(names) <= {t["teacherId"] for t in teachers})
     for teacher in teachers:
-        teacher["displayName"] = "Teacher " + teacher["teacherId"]
+        tid = teacher["teacherId"]
+        name = names.get(tid, "Teacher " + tid)
+        require(isinstance(name, str) and name.strip())
+        teacher["displayName"] = name.strip()
     links = config.get("joinUrls", {})
     require(set(links) <= {l["lessonId"] for l in lessons})
     for lesson in lessons:

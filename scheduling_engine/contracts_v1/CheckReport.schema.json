@@ -1,0 +1,182 @@
+{
+  "$defs": {
+    "Totals": {
+      "additionalProperties": false,
+      "properties": {
+        "required": {
+          "minimum": 0,
+          "title": "Required",
+          "type": "integer"
+        },
+        "accessible": {
+          "minimum": 0,
+          "title": "Accessible",
+          "type": "integer"
+        },
+        "maxAccessible": {
+          "minimum": 0,
+          "title": "Maxaccessible",
+          "type": "integer"
+        },
+        "minAccessible": {
+          "minimum": 0,
+          "title": "Minaccessible",
+          "type": "integer"
+        },
+        "blocked": {
+          "minimum": 0,
+          "title": "Blocked",
+          "type": "integer"
+        },
+        "clashLosses": {
+          "minimum": 0,
+          "title": "Clashlosses",
+          "type": "integer"
+        },
+        "cancelledLessons": {
+          "minimum": 0,
+          "title": "Cancelledlessons",
+          "type": "integer"
+        },
+        "movedLessons": {
+          "minimum": 0,
+          "title": "Movedlessons",
+          "type": "integer"
+        },
+        "fairnessPenalty": {
+          "minimum": 0,
+          "title": "Fairnesspenalty",
+          "type": "integer"
+        },
+        "subjectPenalty": {
+          "minimum": 0,
+          "title": "Subjectpenalty",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "required",
+        "accessible",
+        "maxAccessible",
+        "minAccessible",
+        "blocked",
+        "clashLosses",
+        "cancelledLessons",
+        "movedLessons",
+        "fairnessPenalty",
+        "subjectPenalty"
+      ],
+      "title": "Totals",
+      "type": "object"
+    },
+    "Violation": {
+      "additionalProperties": false,
+      "properties": {
+        "rule": {
+          "title": "Rule",
+          "type": "string"
+        },
+        "entityIds": {
+          "items": {
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "type": "string"
+          },
+          "title": "Entityids",
+          "type": "array"
+        },
+        "slots": {
+          "items": {
+            "pattern": "^S(0[1-9]|10)$",
+            "type": "string"
+          },
+          "title": "Slots",
+          "type": "array"
+        },
+        "actual": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Actual"
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Limit"
+        }
+      },
+      "required": [
+        "rule",
+        "entityIds",
+        "slots",
+        "actual",
+        "limit"
+      ],
+      "title": "Violation",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Produced by the independent checker, never synthesized by the solver.",
+  "properties": {
+    "passed": {
+      "title": "Passed",
+      "type": "boolean"
+    },
+    "checkerRevision": {
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "title": "Checkerrevision",
+      "type": "string"
+    },
+    "resultDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Resultdigest",
+      "type": "string"
+    },
+    "recounted": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Totals"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "violations": {
+      "items": {
+        "$ref": "#/$defs/Violation"
+      },
+      "title": "Violations",
+      "type": "array"
+    },
+    "checkedAt": {
+      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d\\.\\d{3}Z$",
+      "title": "Checkedat",
+      "type": "string"
+    }
+  },
+  "required": [
+    "passed",
+    "checkerRevision",
+    "resultDigest",
+    "recounted",
+    "violations",
+    "checkedAt"
+  ],
+  "title": "CheckReport",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}
