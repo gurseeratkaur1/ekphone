@@ -1,0 +1,290 @@
+[
+  {
+    "date": "2026-12-16",
+    "publishedRunId": "00000000-0000-0000-0000-000000000010",
+    "children": {
+      "ananya": {
+        "householdId": "H1",
+        "required": 4,
+        "suggested": 3,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "CLASH",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "arjun": {
+        "householdId": "H2",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "isha": {
+        "householdId": "H2",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "kabir": {
+        "householdId": "H1",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "meera": {
+        "householdId": "H1",
+        "required": 4,
+        "suggested": 3,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "CLASH",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "riya": {
+        "householdId": "H3",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      }
+    }
+  },
+  {
+    "date": "2026-12-14",
+    "publishedRunId": "00000000-0000-0000-0000-00000000000e",
+    "children": {
+      "ananya": {
+        "householdId": "H1",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "arjun": {
+        "householdId": "H2",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "isha": {
+        "householdId": "H2",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "kabir": {
+        "householdId": "H1",
+        "required": 4,
+        "suggested": 3,
+        "outcomes": {
+          "ENGLISH": "CLASH",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "meera": {
+        "householdId": "H1",
+        "required": 4,
+        "suggested": 3,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "CLASH",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "riya": {
+        "householdId": "H3",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      }
+    }
+  },
+  {
+    "date": "2026-12-09",
+    "publishedRunId": "00000000-0000-0000-0000-000000000009",
+    "children": {
+      "ananya": {
+        "householdId": "H1",
+        "required": 4,
+        "suggested": 3,
+        "outcomes": {
+          "ENGLISH": "CLASH",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "arjun": {
+        "householdId": "H2",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "isha": {
+        "householdId": "H2",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "kabir": {
+        "householdId": "H1",
+        "required": 4,
+        "suggested": 3,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "CLASH",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "meera": {
+        "householdId": "H1",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "riya": {
+        "householdId": "H3",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      }
+    }
+  },
+  {
+    "date": "2026-12-07",
+    "publishedRunId": "00000000-0000-0000-0000-000000000007",
+    "children": {
+      "ananya": {
+        "householdId": "H1",
+        "required": 4,
+        "suggested": 3,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "CLASH"
+        }
+      },
+      "arjun": {
+        "householdId": "H2",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "isha": {
+        "householdId": "H2",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "kabir": {
+        "householdId": "H1",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      },
+      "meera": {
+        "householdId": "H1",
+        "required": 4,
+        "suggested": 3,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "CLASH"
+        }
+      },
+      "riya": {
+        "householdId": "H3",
+        "required": 4,
+        "suggested": 4,
+        "outcomes": {
+          "ENGLISH": "OFFERED",
+          "HINDI": "OFFERED",
+          "MATHS": "OFFERED",
+          "ENVIRONMENTAL_STUDIES": "OFFERED"
+        }
+      }
+    }
+  }
+]

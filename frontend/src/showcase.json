@@ -1,0 +1,1586 @@
+{
+  "children": [
+    {
+      "childId": "ananya",
+      "displayName": "Ananya",
+      "sectionId": "3B",
+      "householdId": "H1"
+    },
+    {
+      "childId": "arjun",
+      "displayName": "Arjun",
+      "sectionId": "3B",
+      "householdId": "H2"
+    },
+    {
+      "childId": "isha",
+      "displayName": "Isha",
+      "sectionId": "3B",
+      "householdId": "H2"
+    },
+    {
+      "childId": "kabir",
+      "displayName": "Kabir",
+      "sectionId": "5C",
+      "householdId": "H1"
+    },
+    {
+      "childId": "meera",
+      "displayName": "Meera",
+      "sectionId": "1A",
+      "householdId": "H1"
+    },
+    {
+      "childId": "riya",
+      "displayName": "Riya",
+      "sectionId": "5C",
+      "householdId": "H3"
+    }
+  ],
+  "lessons": [
+    {
+      "lessonId": "1A_eng",
+      "sectionId": "1A",
+      "originalSlot": "S01",
+      "subject": "ENGLISH"
+    },
+    {
+      "lessonId": "1A_evs",
+      "sectionId": "1A",
+      "originalSlot": "S06",
+      "subject": "ENVIRONMENTAL_STUDIES"
+    },
+    {
+      "lessonId": "1A_hindi",
+      "sectionId": "1A",
+      "originalSlot": "S02",
+      "subject": "HINDI"
+    },
+    {
+      "lessonId": "1A_math",
+      "sectionId": "1A",
+      "originalSlot": "S05",
+      "subject": "MATHS"
+    },
+    {
+      "lessonId": "3B_eng",
+      "sectionId": "3B",
+      "originalSlot": "S06",
+      "subject": "ENGLISH"
+    },
+    {
+      "lessonId": "3B_evs",
+      "sectionId": "3B",
+      "originalSlot": "S05",
+      "subject": "ENVIRONMENTAL_STUDIES"
+    },
+    {
+      "lessonId": "3B_hindi",
+      "sectionId": "3B",
+      "originalSlot": "S01",
+      "subject": "HINDI"
+    },
+    {
+      "lessonId": "3B_math",
+      "sectionId": "3B",
+      "originalSlot": "S02",
+      "subject": "MATHS"
+    },
+    {
+      "lessonId": "5C_eng",
+      "sectionId": "5C",
+      "originalSlot": "S05",
+      "subject": "ENGLISH"
+    },
+    {
+      "lessonId": "5C_evs",
+      "sectionId": "5C",
+      "originalSlot": "S02",
+      "subject": "ENVIRONMENTAL_STUDIES"
+    },
+    {
+      "lessonId": "5C_hindi",
+      "sectionId": "5C",
+      "originalSlot": "S06",
+      "subject": "HINDI"
+    },
+    {
+      "lessonId": "5C_math",
+      "sectionId": "5C",
+      "originalSlot": "S01",
+      "subject": "MATHS"
+    }
+  ],
+  "busy": {
+    "H1": [
+      "S03",
+      "S08"
+    ],
+    "H2": [
+      "S01"
+    ],
+    "H3": [
+      "S05"
+    ]
+  },
+  "history": [
+    {
+      "ananya": [],
+      "arjun": [],
+      "isha": [],
+      "kabir": [
+        "ENGLISH"
+      ],
+      "meera": [
+        "HINDI"
+      ],
+      "riya": []
+    },
+    {
+      "ananya": [
+        "HINDI"
+      ],
+      "arjun": [],
+      "isha": [],
+      "kabir": [],
+      "meera": [
+        "ENGLISH"
+      ],
+      "riya": []
+    }
+  ],
+  "cases": {
+    "00000": {
+      "slots": {
+        "1A_eng": "S10",
+        "1A_evs": "S08",
+        "1A_hindi": "S02",
+        "1A_math": "S05",
+        "3B_eng": "S07",
+        "3B_evs": "S04",
+        "3B_hindi": "S01",
+        "3B_math": "S03",
+        "5C_eng": "S05",
+        "5C_evs": "S02",
+        "5C_hindi": "S06",
+        "5C_math": "S09"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math",
+          "1A_eng",
+          "1A_evs",
+          "1A_math"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 22,
+      "moved": 6
+    },
+    "00001": {
+      "slots": {
+        "1A_eng": "S03",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "1A_math": "S04",
+        "3B_eng": "S10",
+        "3B_evs": "S05",
+        "3B_hindi": "S08",
+        "3B_math": "S02",
+        "5C_eng": "S09",
+        "5C_evs": "S02",
+        "5C_hindi": "S07",
+        "5C_math": "S01"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_hindi",
+          "5C_math",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi",
+          "1A_math"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 22,
+      "moved": 6
+    },
+    "00010": {
+      "slots": {
+        "1A_eng": "S08",
+        "1A_evs": "S03",
+        "1A_hindi": "S07",
+        "3B_eng": "S04",
+        "3B_evs": "S05",
+        "3B_hindi": "S01",
+        "5C_eng": "S09",
+        "5C_evs": "S02",
+        "5C_hindi": "S06"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 18,
+      "moved": 5
+    },
+    "00011": {
+      "slots": {
+        "1A_eng": "S08",
+        "1A_evs": "S03",
+        "1A_hindi": "S07",
+        "3B_eng": "S04",
+        "3B_evs": "S05",
+        "3B_hindi": "S01",
+        "5C_eng": "S09",
+        "5C_evs": "S02",
+        "5C_hindi": "S06"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 18,
+      "moved": 5
+    },
+    "00100": {
+      "slots": {
+        "1A_eng": "S04",
+        "1A_evs": "S10",
+        "1A_hindi": "S02",
+        "1A_math": "S09",
+        "3B_eng": "S06",
+        "3B_evs": "S05",
+        "3B_hindi": "S01",
+        "3B_math": "S02",
+        "5C_eng": "S07",
+        "5C_evs": "S02",
+        "5C_hindi": "S08",
+        "5C_math": "S03"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_hindi",
+          "5C_math",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi",
+          "1A_math"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 22,
+      "moved": 6
+    },
+    "00101": {
+      "slots": {
+        "1A_eng": "S09",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "1A_math": "S05",
+        "3B_eng": "S04",
+        "3B_evs": "S07",
+        "3B_hindi": "S08",
+        "3B_math": "S02",
+        "5C_eng": "S03",
+        "5C_evs": "S10",
+        "5C_hindi": "S06",
+        "5C_math": "S01"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_math",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi",
+          "1A_math"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 22,
+      "moved": 6
+    },
+    "00110": {
+      "slots": {
+        "1A_eng": "S07",
+        "1A_evs": "S03",
+        "1A_hindi": "S09",
+        "3B_eng": "S04",
+        "3B_evs": "S05",
+        "3B_hindi": "S01",
+        "5C_eng": "S08",
+        "5C_evs": "S02",
+        "5C_hindi": "S06"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 18,
+      "moved": 5
+    },
+    "00111": {
+      "slots": {
+        "1A_eng": "S07",
+        "1A_evs": "S03",
+        "1A_hindi": "S09",
+        "3B_eng": "S04",
+        "3B_evs": "S05",
+        "3B_hindi": "S01",
+        "5C_eng": "S08",
+        "5C_evs": "S02",
+        "5C_hindi": "S06"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 18,
+      "moved": 5
+    },
+    "01000": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S06",
+        "1A_hindi": "S04",
+        "1A_math": "S09",
+        "3B_eng": "S03",
+        "3B_evs": "S08",
+        "3B_hindi": "S10",
+        "3B_math": "S02",
+        "5C_eng": "S05",
+        "5C_evs": "S02",
+        "5C_hindi": "S06",
+        "5C_math": "S07"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "5C_eng",
+          "5C_hindi",
+          "5C_math",
+          "1A_eng",
+          "1A_hindi",
+          "1A_math"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 22,
+      "moved": 6
+    },
+    "01001": {
+      "slots": {
+        "1A_eng": "S10",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "1A_math": "S09",
+        "3B_eng": "S07",
+        "3B_evs": "S05",
+        "3B_hindi": "S03",
+        "3B_math": "S02",
+        "5C_eng": "S04",
+        "5C_evs": "S02",
+        "5C_hindi": "S08",
+        "5C_math": "S01"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_hindi",
+          "5C_math",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi",
+          "1A_math"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 22,
+      "moved": 6
+    },
+    "01010": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S03",
+        "1A_hindi": "S02",
+        "3B_eng": "S07",
+        "3B_evs": "S10",
+        "3B_hindi": "S04",
+        "5C_eng": "S05",
+        "5C_evs": "S09",
+        "5C_hindi": "S06"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 18,
+      "moved": 5
+    },
+    "01011": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S06",
+        "1A_hindi": "S10",
+        "3B_eng": "S09",
+        "3B_evs": "S05",
+        "3B_hindi": "S08",
+        "5C_eng": "S04",
+        "5C_evs": "S02",
+        "5C_hindi": "S03"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 18,
+      "moved": 5
+    },
+    "01100": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "1A_math": "S09",
+        "3B_eng": "S08",
+        "3B_evs": "S05",
+        "3B_hindi": "S10",
+        "3B_math": "S02",
+        "5C_eng": "S07",
+        "5C_evs": "S04",
+        "5C_hindi": "S06",
+        "5C_math": "S03"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_math",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi",
+          "1A_math"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 22,
+      "moved": 6
+    },
+    "01101": {
+      "slots": {
+        "1A_eng": "S10",
+        "1A_evs": "S06",
+        "1A_hindi": "S03",
+        "1A_math": "S09",
+        "3B_eng": "S06",
+        "3B_evs": "S05",
+        "3B_hindi": "S04",
+        "3B_math": "S02",
+        "5C_eng": "S08",
+        "5C_evs": "S02",
+        "5C_hindi": "S07",
+        "5C_math": "S01"
+      },
+      "offered": {
+        "H1": [
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "5C_eng",
+          "5C_hindi",
+          "5C_math",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi",
+          "1A_math"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 22,
+      "moved": 6
+    },
+    "01110": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "3B_eng": "S07",
+        "3B_evs": "S05",
+        "3B_hindi": "S04",
+        "5C_eng": "S03",
+        "5C_evs": "S10",
+        "5C_hindi": "S09"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 18,
+      "moved": 5
+    },
+    "01111": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "3B_eng": "S07",
+        "3B_evs": "S05",
+        "3B_hindi": "S04",
+        "5C_eng": "S03",
+        "5C_evs": "S10",
+        "5C_hindi": "S09"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 18,
+      "moved": 5
+    },
+    "10000": {
+      "slots": {
+        "1A_eng": "S10",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "1A_math": "S05",
+        "3B_eng": "S06",
+        "3B_evs": "S04",
+        "3B_hindi": "S07",
+        "3B_math": "S02",
+        "5C_eng": "S09",
+        "5C_evs": "S02",
+        "5C_hindi": "S06",
+        "5C_math": "S01"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_math",
+          "1A_eng",
+          "1A_hindi",
+          "1A_math"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 20,
+      "moved": 4
+    },
+    "10001": {
+      "slots": {
+        "1A_eng": "S04",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "1A_math": "S05",
+        "3B_eng": "S06",
+        "3B_evs": "S05",
+        "3B_hindi": "S01",
+        "3B_math": "S07",
+        "5C_eng": "S10",
+        "5C_evs": "S09",
+        "5C_hindi": "S06",
+        "5C_math": "S01"
+      },
+      "offered": {
+        "H1": [
+          "3B_hindi",
+          "3B_math",
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "1A_eng",
+          "1A_hindi",
+          "1A_math"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 20,
+      "moved": 4
+    },
+    "10010": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "3B_eng": "S06",
+        "3B_evs": "S05",
+        "3B_hindi": "S09",
+        "5C_eng": "S07",
+        "5C_evs": "S10",
+        "5C_hindi": "S04"
+      },
+      "offered": {
+        "H1": [
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 17,
+      "moved": 4
+    },
+    "10011": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S06",
+        "1A_hindi": "S10",
+        "3B_eng": "S07",
+        "3B_evs": "S05",
+        "3B_hindi": "S04",
+        "5C_eng": "S09",
+        "5C_evs": "S02",
+        "5C_hindi": "S06"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 17,
+      "moved": 4
+    },
+    "10100": {
+      "slots": {
+        "1A_eng": "S07",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "1A_math": "S05",
+        "3B_eng": "S09",
+        "3B_evs": "S05",
+        "3B_hindi": "S01",
+        "3B_math": "S02",
+        "5C_eng": "S10",
+        "5C_evs": "S02",
+        "5C_hindi": "S06",
+        "5C_math": "S04"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_math",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 20,
+      "moved": 4
+    },
+    "10101": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "1A_math": "S05",
+        "3B_eng": "S04",
+        "3B_evs": "S05",
+        "3B_hindi": "S10",
+        "3B_math": "S02",
+        "5C_eng": "S07",
+        "5C_evs": "S02",
+        "5C_hindi": "S09",
+        "5C_math": "S01"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 20,
+      "moved": 4
+    },
+    "10110": {
+      "slots": {
+        "1A_eng": "S04",
+        "1A_evs": "S07",
+        "1A_hindi": "S10",
+        "3B_eng": "S06",
+        "3B_evs": "S05",
+        "3B_hindi": "S01",
+        "5C_eng": "S09",
+        "5C_evs": "S02",
+        "5C_hindi": "S06"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 17,
+      "moved": 4
+    },
+    "10111": {
+      "slots": {
+        "1A_eng": "S04",
+        "1A_evs": "S09",
+        "1A_hindi": "S02",
+        "3B_eng": "S06",
+        "3B_evs": "S05",
+        "3B_hindi": "S01",
+        "5C_eng": "S07",
+        "5C_evs": "S10",
+        "5C_hindi": "S06"
+      },
+      "offered": {
+        "H1": [
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 17,
+      "moved": 4
+    },
+    "11000": {
+      "slots": {
+        "1A_eng": "S10",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "1A_math": "S05",
+        "3B_eng": "S06",
+        "3B_evs": "S05",
+        "3B_hindi": "S07",
+        "3B_math": "S09",
+        "5C_eng": "S05",
+        "5C_evs": "S02",
+        "5C_hindi": "S04",
+        "5C_math": "S01"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_hindi",
+          "3B_math",
+          "5C_eng",
+          "5C_hindi",
+          "5C_math",
+          "1A_eng",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 20,
+      "moved": 4
+    },
+    "11001": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S06",
+        "1A_hindi": "S04",
+        "1A_math": "S05",
+        "3B_eng": "S10",
+        "3B_evs": "S05",
+        "3B_hindi": "S09",
+        "3B_math": "S02",
+        "5C_eng": "S05",
+        "5C_evs": "S02",
+        "5C_hindi": "S06",
+        "5C_math": "S07"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_math",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 20,
+      "moved": 4
+    },
+    "11010": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "3B_eng": "S10",
+        "3B_evs": "S09",
+        "3B_hindi": "S07",
+        "5C_eng": "S05",
+        "5C_evs": "S02",
+        "5C_hindi": "S04"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 17,
+      "moved": 4
+    },
+    "11011": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S06",
+        "1A_hindi": "S07",
+        "3B_eng": "S10",
+        "3B_evs": "S04",
+        "3B_hindi": "S09",
+        "5C_eng": "S05",
+        "5C_evs": "S02",
+        "5C_hindi": "S06"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 17,
+      "moved": 4
+    },
+    "11100": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "1A_math": "S10",
+        "3B_eng": "S06",
+        "3B_evs": "S05",
+        "3B_hindi": "S07",
+        "3B_math": "S02",
+        "5C_eng": "S04",
+        "5C_evs": "S02",
+        "5C_hindi": "S06",
+        "5C_math": "S09"
+      },
+      "offered": {
+        "H1": [
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_math",
+          "1A_eng",
+          "1A_evs",
+          "1A_math"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 20,
+      "moved": 4
+    },
+    "11101": {
+      "slots": {
+        "1A_eng": "S09",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "1A_math": "S05",
+        "3B_eng": "S04",
+        "3B_evs": "S05",
+        "3B_hindi": "S10",
+        "3B_math": "S02",
+        "5C_eng": "S07",
+        "5C_evs": "S02",
+        "5C_hindi": "S06",
+        "5C_math": "S01"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_hindi",
+          "5C_eng",
+          "5C_math",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi",
+          "1A_math"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_math"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "5C_math"
+        ]
+      },
+      "required": 24,
+      "accessible": 20,
+      "moved": 4
+    },
+    "11110": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S04",
+        "1A_hindi": "S02",
+        "3B_eng": "S10",
+        "3B_evs": "S05",
+        "3B_hindi": "S07",
+        "5C_eng": "S09",
+        "5C_evs": "S02",
+        "5C_hindi": "S06"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 17,
+      "moved": 4
+    },
+    "11111": {
+      "slots": {
+        "1A_eng": "S01",
+        "1A_evs": "S06",
+        "1A_hindi": "S02",
+        "3B_eng": "S09",
+        "3B_evs": "S05",
+        "3B_hindi": "S07",
+        "5C_eng": "S04",
+        "5C_evs": "S02",
+        "5C_hindi": "S10"
+      },
+      "offered": {
+        "H1": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "5C_eng",
+          "5C_hindi",
+          "1A_eng",
+          "1A_evs",
+          "1A_hindi"
+        ],
+        "H2": [
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi",
+          "3B_eng",
+          "3B_evs",
+          "3B_hindi"
+        ],
+        "H3": [
+          "5C_eng",
+          "5C_evs",
+          "5C_hindi"
+        ]
+      },
+      "required": 18,
+      "accessible": 17,
+      "moved": 4
+    }
+  }
+}

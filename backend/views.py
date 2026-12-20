@@ -84,6 +84,8 @@ def day_view(store, account, day, run, current):
     children, lessons = active(school["CHILD"], day), school["LESSON"]
     teachers = {t["teacherId"]: t for t in school["TEACHER"]}
     phase = phase_for(day, run, current)
+    # Families keep the usual timetable while a late plan is still being made.
+    fallback = phase == "FALLBACK" or (phase == "GENERATING" and current >= nine(day))
     editable = run is None and window(role, day, current) is None
     phones, marks = {}, {}
     if role == "COORDINATOR":
@@ -94,9 +96,9 @@ def day_view(store, account, day, run, current):
         if row:
             require(row["teacherId"] == teacher and row["mark"] in ("PRESENT", "ABSENT"))
             marks[teacher] = row["mark"]
-    elif phase == "FALLBACK":
+    elif fallback:
         _, marks = store.inputs(dataset, day, marks_only=True)
-    slots = schedule(lessons, phase, run, marks)
+    slots = schedule(lessons, "FALLBACK" if fallback else phase, run, marks)
     if role == "PARENT":
         data = parent_view(store, account, day, children, lessons, slots, run, editable)
     elif role == "TEACHER":
@@ -108,6 +110,7 @@ def day_view(store, account, day, run, current):
         homes = {c["householdId"] for c in children}
         data = {"submittedHouseholds": len(homes.intersection(phones)),
                 "totalHouseholds": len(homes),
+                "teacherNames": {tid: t["displayName"] for tid, t in teachers.items() if t.get("displayName")},
                 "presentTeacherIds": sorted(t for t in teachers if marks.get(t) == "PRESENT"),
                 "absentTeacherIds": sorted(t for t in teachers if marks.get(t) == "ABSENT"),
                 "unconfirmedTeacherIds": sorted(teachers.keys() - marks.keys()),

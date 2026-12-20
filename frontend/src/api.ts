@@ -54,10 +54,6 @@ export const slotTime = (slot: string | null) => SLOTS.find(([id]) => id === slo
 export function classEnd(start: string) {
   return new Date(Date.parse(`2000-01-01T${start}:00Z`) + CLASS_MINUTES * 60000).toISOString().slice(11, 16);
 }
-export function classTime(slot: string) {
-  const start = slotTime(slot);
-  return start === "—" ? start : `${start}–${classEnd(start)}`;
-}
 export const SUBJECT: Record<Subject, string> = { ENGLISH: "English", HINDI: "Hindi", MATHS: "Maths", ENVIRONMENTAL_STUDIES: "EVS" };
 
 // ---------- Sign-in: Cognito Hosted UI, authorization code + PKCE ----------

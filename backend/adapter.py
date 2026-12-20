@@ -1,5 +1,4 @@
 """Integration boundary for the teammate-owned v1 contracts."""
-from copy import deepcopy
 
 from .domain import normalize_numbers
 
@@ -43,9 +42,8 @@ def build_request(run, dataset, children, teachers, lessons, availability, atten
 
 def validate(request, output):
     from scheduling_engine.exchange import SolveInput, check_and_prepare
-    from checker import check
+    from scheduling_engine.checker import check
 
-    def independent_check(payload, candidate):
-        return check(deepcopy(payload), deepcopy(candidate))
-
-    check_and_prepare(SolveInput.model_validate(request), output, independent_check)
+    # check_and_prepare serializes separate records and binds the recount to this run.
+    _, history = check_and_prepare(SolveInput.model_validate(request), output, check)
+    return history

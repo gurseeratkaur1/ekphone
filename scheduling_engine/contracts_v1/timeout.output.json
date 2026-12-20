@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "runId": "ab46fa17-d3cc-4ffa-9602-a00000000003",
+  "inputDigest": "2cc6779a8c14320296bb4f1075d4da794a6fa0814dbb2fd2abac278e55ccd2ca",
+  "scoringRevision": "squared_v1",
+  "status": "TIMEOUT",
+  "stages": [
+    {
+      "name": "ACCESS",
+      "solverStatus": "UNKNOWN",
+      "optimum": null,
+      "elapsedMs": 5
+    }
+  ],
+  "placements": [],
+  "allocations": [],
+  "outcomes": [],
+  "totals": null,
+  "failure": {
+    "code": "TIMEOUT",
+    "phase": "ACCESS",
+    "retryable": true,
+    "violations": [
+      {
+        "rule": "TIMEOUT",
+        "entityIds": [],
+        "slots": [],
+        "actual": null,
+        "limit": null
+      }
+    ]
+  }
+}

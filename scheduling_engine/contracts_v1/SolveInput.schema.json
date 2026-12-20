@@ -1,0 +1,552 @@
+{
+  "$defs": {
+    "BackendPolicy": {
+      "additionalProperties": false,
+      "description": "The six fields serialized by backend/adapter.py at b87bc266.",
+      "properties": {
+        "policyId": {
+          "const": "specialist",
+          "title": "Policyid",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "accessLossBps": {
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Accesslossbps",
+          "type": "integer"
+        },
+        "scoringRevision": {
+          "const": "squared_v1",
+          "title": "Scoringrevision",
+          "type": "string"
+        },
+        "seed": {
+          "const": 1,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "maxConsecutive": {
+          "const": 2,
+          "title": "Maxconsecutive",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "policyId",
+        "version",
+        "accessLossBps",
+        "scoringRevision",
+        "seed",
+        "maxConsecutive"
+      ],
+      "title": "BackendPolicy",
+      "type": "object"
+    },
+    "Block": {
+      "additionalProperties": false,
+      "properties": {
+        "slotId": {
+          "pattern": "^S(0[1-9]|10)$",
+          "title": "Slotid",
+          "type": "string"
+        },
+        "startMinute": {
+          "title": "Startminute",
+          "type": "integer"
+        },
+        "liveEndMinute": {
+          "title": "Liveendminute",
+          "type": "integer"
+        },
+        "reservedEndMinute": {
+          "title": "Reservedendminute",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "slotId",
+        "startMinute",
+        "liveEndMinute",
+        "reservedEndMinute"
+      ],
+      "title": "Block",
+      "type": "object"
+    },
+    "DailyCount": {
+      "additionalProperties": false,
+      "properties": {
+        "householdId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Householdid",
+          "type": "string"
+        },
+        "required": {
+          "minimum": 0,
+          "title": "Required",
+          "type": "integer"
+        },
+        "suggested": {
+          "minimum": 0,
+          "title": "Suggested",
+          "type": "integer"
+        },
+        "outcomes": {
+          "additionalProperties": {
+            "enum": [
+              "OFFERED",
+              "CLASH",
+              "BLOCKED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          },
+          "propertyNames": {
+            "enum": [
+              "ENGLISH",
+              "HINDI",
+              "MATHS",
+              "ENVIRONMENTAL_STUDIES"
+            ]
+          },
+          "title": "Outcomes",
+          "type": "object",
+          "minProperties": 4,
+          "maxProperties": 4
+        }
+      },
+      "required": [
+        "householdId",
+        "required",
+        "suggested",
+        "outcomes"
+      ],
+      "title": "DailyCount",
+      "type": "object"
+    },
+    "Duty": {
+      "additionalProperties": false,
+      "properties": {
+        "teacherId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Teacherid",
+          "type": "string"
+        },
+        "subject": {
+          "enum": [
+            "ENGLISH",
+            "HINDI",
+            "MATHS",
+            "ENVIRONMENTAL_STUDIES"
+          ],
+          "title": "Subject",
+          "type": "string"
+        },
+        "officialMark": {
+          "enum": [
+            "PRESENT",
+            "ABSENT",
+            "UNCONFIRMED"
+          ],
+          "title": "Officialmark",
+          "type": "string"
+        },
+        "scheduled": {
+          "title": "Scheduled",
+          "type": "boolean"
+        },
+        "version": {
+          "minimum": 0,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "teacherId",
+        "subject",
+        "officialMark",
+        "scheduled",
+        "version"
+      ],
+      "title": "Duty",
+      "type": "object"
+    },
+    "HistoryDay": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "publishedRunId": {
+          "format": "uuid",
+          "title": "Publishedrunid",
+          "type": "string"
+        },
+        "children": {
+          "patternProperties": {
+            "^[A-Za-z0-9_-]+$": {
+              "$ref": "#/$defs/DailyCount"
+            }
+          },
+          "propertyNames": {
+            "maxLength": 64
+          },
+          "title": "Children",
+          "type": "object",
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "date",
+        "publishedRunId",
+        "children"
+      ],
+      "title": "HistoryDay",
+      "type": "object"
+    },
+    "Phone": {
+      "additionalProperties": false,
+      "properties": {
+        "householdId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Householdid",
+          "type": "string"
+        },
+        "blockedSlots": {
+          "items": {
+            "pattern": "^S(0[1-9]|10)$",
+            "type": "string"
+          },
+          "title": "Blockedslots",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "source": {
+          "enum": [
+            "SUBMITTED",
+            "DEFAULT"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "version": {
+          "minimum": 0,
+          "title": "Version",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "householdId",
+        "blockedSlots",
+        "source",
+        "version"
+      ],
+      "title": "Phone",
+      "type": "object"
+    },
+    "Policy": {
+      "additionalProperties": false,
+      "properties": {
+        "policyId": {
+          "const": "specialist",
+          "title": "Policyid",
+          "type": "string"
+        },
+        "version": {
+          "const": 1,
+          "title": "Version",
+          "type": "integer"
+        },
+        "accessLossBps": {
+          "maximum": 10000,
+          "minimum": 0,
+          "title": "Accesslossbps",
+          "type": "integer"
+        },
+        "scoringRevision": {
+          "const": "squared_v1",
+          "title": "Scoringrevision",
+          "type": "string"
+        },
+        "seed": {
+          "const": 1,
+          "title": "Seed",
+          "type": "integer"
+        },
+        "workers": {
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Workers",
+          "type": "integer"
+        },
+        "maxConsecutive": {
+          "const": 2,
+          "title": "Maxconsecutive",
+          "type": "integer"
+        },
+        "maxSpanMinutes": {
+          "const": 480,
+          "title": "Maxspanminutes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "policyId",
+        "version",
+        "accessLossBps",
+        "scoringRevision",
+        "seed",
+        "workers",
+        "maxConsecutive",
+        "maxSpanMinutes"
+      ],
+      "title": "Policy",
+      "type": "object"
+    },
+    "Pupil": {
+      "additionalProperties": false,
+      "properties": {
+        "childId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Childid",
+          "type": "string"
+        },
+        "householdId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Householdid",
+          "type": "string"
+        },
+        "sectionId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Sectionid",
+          "type": "string"
+        },
+        "joinedOn": {
+          "format": "date",
+          "title": "Joinedon",
+          "type": "string"
+        }
+      },
+      "required": [
+        "childId",
+        "householdId",
+        "sectionId",
+        "joinedOn"
+      ],
+      "title": "Pupil",
+      "type": "object"
+    },
+    "SchoolScope": {
+      "additionalProperties": false,
+      "properties": {
+        "schoolId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Schoolid",
+          "type": "string"
+        },
+        "copyId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Copyid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schoolId",
+        "copyId"
+      ],
+      "title": "SchoolScope",
+      "type": "object"
+    },
+    "Task": {
+      "additionalProperties": false,
+      "properties": {
+        "lessonId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Lessonid",
+          "type": "string"
+        },
+        "sectionId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Sectionid",
+          "type": "string"
+        },
+        "teacherId": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "title": "Teacherid",
+          "type": "string"
+        },
+        "subject": {
+          "enum": [
+            "ENGLISH",
+            "HINDI",
+            "MATHS",
+            "ENVIRONMENTAL_STUDIES"
+          ],
+          "title": "Subject",
+          "type": "string"
+        },
+        "originalSlot": {
+          "pattern": "^S(0[1-9]|10)$",
+          "title": "Originalslot",
+          "type": "string"
+        },
+        "cancelled": {
+          "title": "Cancelled",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "lessonId",
+        "sectionId",
+        "teacherId",
+        "subject",
+        "originalSlot",
+        "cancelled"
+      ],
+      "title": "Task",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "scope": {
+      "$ref": "#/$defs/SchoolScope"
+    },
+    "date": {
+      "format": "date",
+      "title": "Date",
+      "type": "string"
+    },
+    "revision": {
+      "minimum": 0,
+      "title": "Revision",
+      "type": "integer"
+    },
+    "blocks": {
+      "items": {
+        "$ref": "#/$defs/Block"
+      },
+      "title": "Blocks",
+      "type": "array",
+      "minItems": 10,
+      "maxItems": 10
+    },
+    "pupils": {
+      "items": {
+        "$ref": "#/$defs/Pupil"
+      },
+      "title": "Pupils",
+      "type": "array"
+    },
+    "phones": {
+      "items": {
+        "$ref": "#/$defs/Phone"
+      },
+      "title": "Phones",
+      "type": "array"
+    },
+    "teachers": {
+      "items": {
+        "$ref": "#/$defs/Duty"
+      },
+      "title": "Teachers",
+      "type": "array"
+    },
+    "lessons": {
+      "items": {
+        "$ref": "#/$defs/Task"
+      },
+      "title": "Lessons",
+      "type": "array"
+    },
+    "schemaVersion": {
+      "const": 1,
+      "title": "Schemaversion",
+      "type": "integer"
+    },
+    "runId": {
+      "format": "uuid",
+      "title": "Runid",
+      "type": "string"
+    },
+    "inputDigest": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Inputdigest",
+      "type": "string"
+    },
+    "history": {
+      "items": {
+        "$ref": "#/$defs/HistoryDay"
+      },
+      "maxItems": 4,
+      "title": "History",
+      "type": "array"
+    },
+    "policy": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Policy"
+        },
+        {
+          "$ref": "#/$defs/BackendPolicy"
+        }
+      ],
+      "title": "Policy"
+    },
+    "budgetMs": {
+      "minimum": 0,
+      "title": "Budgetms",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "scope",
+    "date",
+    "revision",
+    "blocks",
+    "pupils",
+    "phones",
+    "teachers",
+    "lessons",
+    "schemaVersion",
+    "runId",
+    "inputDigest",
+    "history",
+    "policy",
+    "budgetMs"
+  ],
+  "title": "SolveInput",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "if": {
+    "properties": {
+      "policy": {
+        "$ref": "#/$defs/BackendPolicy"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "budgetMs": {
+        "maximum": 120000
+      }
+    }
+  }
+}

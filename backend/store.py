@@ -158,13 +158,16 @@ class Store:
                 raise Conflict from exc
             raise
 
-    def save(self, dataset, day, sk, row):
+    def save(self, dataset, day, sk, row, only_new=False):
+        put = {"TableName": self.table, "Item": item(f"INPUT#{dataset}#{day}", sk, row)[0]}
+        if only_new:
+            put["ConditionExpression"] = "attribute_not_exists(PK)"
         self.transact([
             {"ConditionCheck": {
                 **self.key(f"DAYS#{dataset}", day),
                 "ConditionExpression": "attribute_exists(PK) AND runId = :empty",
                 "ExpressionAttributeValues": pack({":empty": None})}},
-            {"Put": {"TableName": self.table, "Item": item(f"INPUT#{dataset}#{day}", sk, row)[0]}},
+            {"Put": put},
         ])
 
     def start(self, run, previous):

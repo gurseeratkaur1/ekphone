@@ -88,6 +88,7 @@ def validate(school, benchmark, host):
     require(all(n in ((5, 6) if benchmark else (1,)) for n in Counter(teachers.values()).values()))
     assigned = set()
     occupied = defaultdict(set)
+    rooms = defaultdict(list)
     for lesson in school["LESSON"]:
         section, subject = lesson["sectionId"], lesson["subject"]
         teacher, slot = lesson["teacherId"], lesson["originalSlot"]
@@ -100,6 +101,10 @@ def validate(school, benchmark, host):
         url = urlsplit(lesson["joinUrl"])
         require(url.scheme == "https" and url.hostname == host and url.netloc == host
                 and not any(c.isspace() for c in lesson["joinUrl"]))
+        rooms[lesson["joinUrl"]].append((section, teacher))
+    # The solver moves lessons, so only a shared teacher or section rules out an overlap.
+    for users in rooms.values():
+        require(len({s for s, _ in users}) == 1 or len({t for _, t in users}) == 1)
     require(assigned == {(section, subject) for section in sections for subject in SUBJECTS})
     for teacher in teachers:
         slots = occupied["teacher", teacher]
@@ -125,8 +130,13 @@ def build(config, demo=None):
     for pupil in children:
         pupil["displayName"] = "Student " + pupil["childId"]
         pupil["joinedOn"] = overrides.get(pupil["childId"], pupil["joinedOn"])
+    names = config.get("teacherNames", {})
+    require(set(names) <= {t["teacherId"] for t in teachers})
     for teacher in teachers:
-        teacher["displayName"] = "Teacher " + teacher["teacherId"]
+        tid = teacher["teacherId"]
+        name = names.get(tid, "Teacher " + tid)
+        require(isinstance(name, str) and name.strip())
+        teacher["displayName"] = name.strip()
     links = config.get("joinUrls", {})
     require(set(links) <= {l["lessonId"] for l in lessons})
     for lesson in lessons:

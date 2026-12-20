@@ -34,6 +34,8 @@ def execute(store, run, worker, metrics):
         from scheduling_engine.exchange import solve
 
         budget = min(SOLVER_MAX_BUDGET_MS, int(remaining() * 1000) - RESERVE_MS)
+        if not history and not any(phones.values()) and "ABSENT" not in attendance.values():
+            budget = min(budget, 15_000)
         if budget <= 0:
             return fail("SOLVER_TIMEOUT")
         request = adapter.build_request(run, school["SETTINGS"], school["CHILD"],
@@ -43,7 +45,7 @@ def execute(store, run, worker, metrics):
         output = solve(request)
         stages = output.model_dump(mode="json", by_alias=True, include={"stages"})["stages"]
         metrics["stageMs"] = {s["name"]: s["elapsedMs"] for s in stages}
-        if output.status != "OPTIMAL":
+        if output.status not in ("OPTIMAL", "FEASIBLE"):
             return fail(FAILURES.get(output.status, "INVALID_INPUT"))
 
         failure = "VALIDATION_FAILED"
